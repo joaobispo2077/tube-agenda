@@ -1,20 +1,20 @@
-Three videos on Thursday and nothing on Friday? TubeAgenda adds a monthly calendar to YouTube Studio so you can spot crowded days, find open dates, and decide what to move.
+Turn the YouTube Studio rows you paste into a monthly calendar. See crowded days and open dates across multiple pages of Videos or Shorts.
 
-TubeAgenda works in your existing Studio session. It reads the active channel’s Videos or Shorts list locally to build the calendar, including unpublished titles, thumbnail links, visibility, drafts, and publishing times. No extra sign-in.
+Before you import, TubeAgenda asks for permission to process pasted text and optional local thumbnail files on this device. Rows may include private titles, visibility, dates, times, drafts, video IDs and editor links. TubeAgenda saves only your consent version and preview choice. It has no site access, automatic clipboard reading, analytics or developer server.
 
-Plan your month
-• Pick Videos or Shorts to see a separate calendar for each format.
-• Switch between titles and thumbnails. Each date shows the upload count and up to three thumbnail previews.
-• Open a busy day to see the full list and available publishing times.
-• Select a title to change its schedule in YouTube Studio. You decide what to save.
+Plan across pages
+• Click the TubeAgenda toolbar button to open your calendar in a separate tab. No extra sign-in is required.
+• Pick Videos or Shorts. In Studio, sort by date, select the rows on one page and copy them.
+• Choose Add page in TubeAgenda, paste the text, check the preview and confirm the page number. Repeat for each page that covers your month. You can also type your schedule.
+• Check the page numbers to see what you’ve included. Only imported rows count.
 
-Go beyond the first page
-Sort by Date in Studio and click Refresh. TubeAgenda checks other list pages for the displayed month and returns to your starting page. A partial schedule warning means some uploads may be missing. Expand Drafts below the calendar to see unfinished uploads from the pages checked.
+Check a busy day
+• Select a date to see titles and available publishing times. Add a time by hand if the copied rows omit it.
+• Switch between titles and thumbnails from images you choose on your device.
+• Expand Drafts below the calendar to see recognized drafts separately.
+• Open a Studio editor link if you supplied one. Save schedule changes in Studio, then copy the affected pages again and replace them in TubeAgenda.
 
-Get started
-Reload YouTube Studio after installation. Open Content, choose Videos or Shorts, and select Calendar. Use List to return to Studio’s table, or click the toolbar icon to turn TubeAgenda off.
+Stay in control
+Clear pages removes the selected list. Closing or reloading the calendar tab clears its imports and images. Turn off revokes consent and clears all imports while keeping your preview choice. Opening a link takes you to that site.
 
-Privacy
-TubeAgenda uses the Studio page address, channel and video IDs, list filters, and sort order to keep your calendars separate. Checking pages and opening titles use Studio’s own controls and links. YouTube serves the thumbnails. Only the on/off setting and preview choice are saved locally. Schedule details stay in memory. TubeAgenda has no developer server, ads, or analytics.
-
-TubeAgenda is an independent extension. It is not affiliated with or endorsed by YouTube or Google.
+TubeAgenda is an independent extension with no affiliation with or endorsement by YouTube or Google.

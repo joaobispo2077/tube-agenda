@@ -1,139 +1,69 @@
-[← TubeAgenda](../README.md) · [Latest release](https://github.com/joaobispo2077/tube-agenda/releases/latest)
+[← TubeAgenda](../README.md) · [Install or build](../README.md#install-in-chrome-or-vivaldi) · [Privacy policy](../PRIVACY.md)
 
-# TubeAgenda creator guide
+# Plan a month in TubeAgenda
 
-Start with a week that has three videos on Thursday and none on Friday. Find the gap, check the times, and move one upload without leaving YouTube Studio.
+This guide covers the calendar tab with manual import. The examples use a fictional travel channel. You can try them without a Studio account.
 
-| I want to… | Jump to |
-| --- | --- |
-| Get started | [Install](#install-from-github-releases) · [Open the calendar](#open-videos-or-shorts) |
-| Plan a month | [Change months](#find-a-month) · [Check more pages](#check-a-whole-month) · [See thumbnails and times](#see-thumbnails-and-publishing-times) |
-| Manage uploads | [Reschedule](#reschedule-a-video) · [Find drafts](#find-drafts) |
-| Manage the extension | [Turn it off or on](#turn-tubeagenda-off-or-on) · [Update](#update-tubeagenda) |
+## Open the calendar
 
-Expand any **Watch** section for a looping GIF. The demos use TubeAgenda with a fictional travel channel, illustrated thumbnails, and simulated Studio, browser, and file manager screens.
+Click **TubeAgenda** in the browser toolbar or Extensions menu. Read the disclosure. **Allow and continue** lets you import pages. **Not now** leaves the extension off.
 
-## Install from GitHub Releases
+Keep this calendar tab open while you plan. Closing or reloading it clears your imports and images. Clicking the toolbar icon again takes you back to your calendar.
 
-1. Open the [latest release](https://github.com/joaobispo2077/tube-agenda/releases/latest) and expand **Assets**. Choose the file named `tube-agenda-<version>.zip`, such as `tube-agenda-0.4.0.zip`. GitHub’s **Source code** archives are for development.
-2. Extract the ZIP to a permanent folder. On Windows, right-click the file and choose **Extract All**.
-3. Type `chrome://extensions` in Chrome or `vivaldi://extensions` in Vivaldi. Turn on **Developer mode**.
-4. Click **Load unpacked**. Select the folder where you can see `manifest.json` alongside `icons` and `calendar.js`. The TubeAgenda card should appear.
-5. Keep the folder in place and Developer mode on. Reload any open [Studio](https://studio.youtube.com/) tab.
+## Combine pages
 
-<details>
-<summary>Watch · Install from the release ZIP in Chrome (13 seconds)</summary>
+1. Choose **Videos** or **Shorts** in TubeAgenda. In YouTube Studio, open **Content** and the matching list. Sort by **Date** and find the first page that covers your month.
+2. Select the text of the upload rows and copy it. Include the footer with the page range and rows per page if you can. Skip unrelated text.
+3. Return to TubeAgenda. Click **Add page** and paste. Check the preview and page number. If TubeAgenda can’t identify the page from the footer, enter its number yourself.
+4. Select **Add page** to confirm. Go to the next page in Studio yourself and repeat while the dates still fall in your month. TubeAgenda suggests the next page after the one you pasted, or the first gap between pages. You can start in the middle of the list.
 
-![Download the packaged ZIP under Assets, extract it, enable Developer mode, click Load unpacked, and select the folder containing manifest.json.](media/install.gif)
+![Combine two pages in February, check three publishing times and expand Drafts.](media/combine-pages.gif)
 
-</details>
+**Only the pages you add contribute to your counts.** Changing months shows other dates in those same imports. Keep Studio’s channel, sort order, filters and page size consistent across copies. Use **Clear pages** before switching channels.
 
-**Manifest missing?** Open the extracted folder and check for another folder inside it. Select the one that directly contains `manifest.json`. See the [Chrome instructions](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked) or [Vivaldi instructions](https://help.vivaldi.com/desktop/appearance-customization/extensions/) for browser-specific help.
+### Try it with sample data
 
-## Open Videos or Shorts
+Copy the next two lines together into **Add page** for Videos. Use page 1 and navigate to February 2027.
 
-1. In [YouTube Studio](https://studio.youtube.com/), choose **Content → Videos → Calendar**.
-2. Select **List** to return to Studio’s table.
-3. Switch to **Shorts** and select **Calendar**. Each tab has its own schedule, so a free day in Videos may still have Shorts.
+```text
+2027-02-11 08:30	A night in Tokyo
+2027-02-11 12:15	The Alaska trail
+```
 
-<details>
-<summary>Watch · Switch from the Videos calendar to Shorts (12 seconds)</summary>
+Add this as page 2. February 11 now has three uploads. The draft appears separately.
 
-![Open Calendar in Videos, return to List, switch to Shorts, and open the Shorts calendar.](media/open.gif)
+```text
+2027-02-11 18:00	Camping in the desert
+Draft	A weekend in Lisbon
+```
 
-</details>
+You can also use this format if Studio’s layout or language makes a row hard to recognize. Use one line per upload. Separate the fields with tabs or a vertical bar with a space on each side, such as `2027-02-11 08:30 | A night in Tokyo`.
 
-## Find a month
+| First field | Second field | Optional third field |
+| --- | --- | --- |
+| `YYYY-MM-DD HH:mm`, `YYYY-MM-DD` or `Draft` | Title | Studio editor URL or 11-character video ID |
 
-Use the arrows beside the month name to move back or forward. Click **Today** to return to the current month. The highlighted date marks today.
+## Check a day
 
-<details>
-<summary>Watch · Jump to March, back to February, and then to today (10 seconds)</summary>
+Click a date to see every imported upload for that day. A date alone can’t tell you the publishing time. Check Studio and add the time by hand if needed. The duration printed on a thumbnail is the length of the video.
 
-![The arrows change months and Today returns to the highlighted date in the current month.](media/month.gif)
+![Day details show full titles and available publishing times.](chrome-web-store/screenshots/02-publishing-times.png)
 
-</details>
+**Add thumbnails.** In day details, select **Add image** on an upload and choose a PNG, JPEG or WebP file up to 5 MB. Switch from **Titles** to **Thumbnails** to see previews. TubeAgenda remembers the view you prefer. The images stay in this tab.
 
-## Check a whole month
+![Shorts with locally selected thumbnail previews.](chrome-web-store/screenshots/03-shorts.png)
 
-**Partial schedule** means an empty date could still have uploads on another page.
+**Find drafts.** Expand **Drafts** below the grid. Recognized drafts from the selected list stay out of the daily totals.
 
-1. In **List**, clear any filters you don’t need and sort by **Date**.
-2. In **Calendar**, go to the month you want and click **Refresh**.
-3. Wait for **Month checked** or **All scheduled uploads**. TubeAgenda returns to your starting page. In the example, February spans two pages, so it skips the third page of older videos.
+![Recognized drafts below the month.](chrome-web-store/screenshots/05-drafts.png)
 
-<details>
-<summary>Watch · Fill the missing days from a second page (7 seconds)</summary>
+## Update your calendar
 
-![Refresh changes Partial schedule to Month checked, fills early February, and reports two pages checked.](media/refresh.gif)
+- To move a video, use its editor link when available or find the upload in Studio. Save the new schedule in Studio.
+- Copy the changed page again, click **Add page**, enter the same number and choose **Replace page**. If the edit shifted rows between pages, replace all affected pages or clear the list and start fresh.
+- If a page no longer has scheduled uploads, open **Add page**, enter its number and choose **Remove page**. Confirm to clear only that page.
+- **Clear pages** removes the selected list in this tab. **Turn off** clears all imports and withdraws consent across TubeAgenda tabs. Your preview choice stays saved. Review the disclosure and select **Allow and continue** to enable imports again.
 
-</details>
+## Update the extension
 
-When Studio’s date order is clear, TubeAgenda stops at the month boundaries. Otherwise, it may check up to 40 pages. If a warning remains, treat the counts as incomplete and verify open dates in **List**.
-
-## See thumbnails and publishing times
-
-1. Switch from **Titles** to **Thumbnails**. Each day fits up to three images. A missing image falls back to its title.
-2. Click a day with uploads. Its badge counts every confirmed upload, including those behind **+ more**. The day view shows full titles and checks for missing publishing times.
-3. Close the day and select **Titles** to switch back. TubeAgenda remembers your last choice across both tabs.
-
-<details>
-<summary>Watch · Reveal all three Shorts on a busy day (12 seconds)</summary>
-
-![Switch to thumbnail previews, open February 11 to see Shorts at 08:30, 12:15, and 18:00, then return to titles.](media/previews.gif)
-
-</details>
-
-**Time unavailable?** Open the title to verify its schedule in Studio. The calendar uses Studio’s dates and shows your browser time zone above the grid.
-
-## Reschedule a video
-
-1. Open a busy day and select the title you want to move. TubeAgenda opens Studio’s editor in a new tab.
-2. Open **Visibility** and keep the video private until publication. Under **Schedule**, choose the new date and time, check the time zone, and save the change in Studio.
-3. Return to the calendar and click **Refresh**. In the example, *The Alaska trail* moves to Friday at 12:15, leaving two videos on Thursday.
-
-<details>
-<summary>Watch · Move one Thursday upload to Friday (17 seconds)</summary>
-
-![Open The Alaska trail from February 11, save February 12 in Studio, return to the calendar, and refresh to confirm the new date.](media/reschedule.gif)
-
-</details>
-
-If you see **List unchanged**, reload Studio and open Calendar again. See [YouTube’s scheduling instructions](https://support.google.com/youtube/answer/1270709?hl=en) for more on editing a scheduled upload.
-
-## Find drafts
-
-Scroll below the grid and expand **Drafts**. Click a linked title to open it. For a plain-text title, switch to **List**, go to the indicated page, and choose **Edit draft**.
-
-<details>
-<summary>Watch · Find a draft below the calendar (10 seconds)</summary>
-
-![Scroll down, expand Drafts, and compare a linked draft with a draft that must be edited from List.](media/drafts.gif)
-
-</details>
-
-Drafts come from pages already checked. **Refresh** replaces this list without scanning extra pages. Drafts never increase a day’s scheduled count.
-
-## Turn TubeAgenda off or on
-
-Click the TubeAgenda calendar icon in your browser toolbar or Extensions menu. **OFF** hides the calendar controls. Click the icon again, then select **Calendar** to return to your saved preview mode.
-
-<details>
-<summary>Watch · Hide and restore the calendar controls (9 seconds)</summary>
-
-![Toggle the toolbar icon off to show Studio’s table, then turn it back on and reopen Calendar with thumbnails.](media/toggle.gif)
-
-</details>
-
-## Update TubeAgenda
-
-1. Download the new `tube-agenda-<version>.zip` from the [latest release](https://github.com/joaobispo2077/tube-agenda/releases/latest).
-2. Extract the files into the same folder you originally loaded. Replace the old extension files and keep `manifest.json` at the top level.
-3. In `chrome://extensions` or `vivaldi://extensions`, click **Reload** on the TubeAgenda card. Reload your Studio tab.
-
-<details>
-<summary>Watch · Refresh an unpacked installation (9 seconds)</summary>
-
-![Download the latest ZIP, extract it into the existing folder, and click the reload arrow on the TubeAgenda card.](media/update.gif)
-
-</details>
+Download the new extension ZIP from [GitHub Releases](https://github.com/joaobispo2077/tube-agenda/releases). Extract it to the folder you originally loaded. In `chrome://extensions` or `vivaldi://extensions`, select **Reload** on the TubeAgenda card. Reload any Studio tabs still showing the old embedded calendar, then open TubeAgenda from the toolbar.

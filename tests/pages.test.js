@@ -1,115 +1,160 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {readFileSync} = require('node:fs');
-const vm = require('node:vm');
-const source = readFileSync(require.resolve('../extension/pages.js'), 'utf8');
+const { create } = require('../extension/pages.js');
 
-// Both Jan 31 and Jan 1 straddle pages. Dates before January are published.
-const dates = [
-  ['2027-03-22', '2027-03-10', '2027-03-01'],
-  ['2027-02-25', '2027-02-14', '2027-02-01'],
-  ['2027-02-01', '2027-01-31', '2027-01-31'],
-  ['2027-01-31', '2027-01-15', '2027-01-01'],
-  ['2027-01-01', '2026-12-31', '2026-12-25'],
-  ['2026-12-20', '2026-12-03', '2026-12-01'],
-  ['2026-11-30', '2026-11-20', '2026-11-16']
-];
+const jan = '2027-01-31';
+const feb = '2027-02-01';
+const upload = { title: 'Preview', date: jan, time: '18:00' };
+const draft = { title: 'Storyboard', draft: true };
+const video = { ...upload, id: 'aBcDE012345' };
 
-async function scan({rows = dates, origin = 3, order = 'descending', month = '2027-01', covered}, first, last) {
-  let index = origin, now = 0;
-  const path = [origin];
-  const context = {key:'short',filtered:false};
-  const list = {isConnected:true,querySelector:()=>null,
-    parentElement:{querySelector:selector=>selector === '#navigate-after' ? {} : null}};
-  const control = offset => rows[index + offset] ? {click() {
-    index += offset;
-    path.push(index);
-  }} : null;
-  const env = {
-    AbortSignal, DOMException, performance:{now:()=>now},
-    setTimeout(fn,ms) { now += ms; fn(); },
-    TubeStudio:{
-      context:()=>context,
-      navigation:()=>({previous:control(-1),next:control(1)}),
-      read() {
-        const start = index * 3 + 1, end = start + 2;
-        const items = rows[index].map((date,i) => date === 'draft' ? {removed:true,draft:true} : ({
-          id:'video' + (start+i),date,removed:!!date && date < '2027-01-01'
-        }));
-        return {page:start+':'+end,start,end,pageSize:3,total:rows.length*3,
-          ids:items.map(item=>item.id).join(','),items,order,skipped:0,
-          approximate:false,mismatch:false,complete:false};
-      }
-    }
-  };
-  vm.runInNewContext(source,env);
-  const pager = env.TubePages.session(list,context,new AbortController().signal);
-  const result = await pager.scan(()=>{},month);
-  const full = first === 0 && last === rows.length-1;
-  assert.equal(index,origin,'restore the creator’s starting page');
-  assert.deepEqual([Math.min(...path), Math.max(...path)], [first,last], 'avoid unrelated pages');
-  assert.equal(path.length-1,2*(last-first),'one round trip without redundant page turns');
-  assert.equal(result.full,full);
-  assert.equal(result.months.has(month),!full);
-  if (covered) assert.deepEqual([...result.months].sort(),covered);
-  return [...result.pages.values()].flatMap(page=>page.items)
-    .filter(item=>!item.removed && item.date?.startsWith(month+'-'));
-}
-
-test('descending scan includes split dates in both directions and stops at published rows', async () => {
-  const items = await scan({},2,4);
-  assert.deepEqual(items.map(item=>item.date).sort(), [
-    '2027-01-01','2027-01-01','2027-01-15','2027-01-31','2027-01-31','2027-01-31'
-  ]);
+test('the next page is the first gap, even after importing pages out of order', () => {
+  const pages = create();
+  assert.equal(pages.next(), 1);
+  pages.put(10, [video], 1);
+  assert.equal(pages.next(), 11);
+  pages.put(2, [upload], 2);
+  assert.equal(pages.has(1), false);
+  assert.equal(pages.next(), 3);
+  pages.put(1, [draft], 3);
+  assert.deepEqual(pages.numbers(), [1, 2, 10]);
+  assert.equal(pages.skipped(), 6);
+  assert.equal(pages.next(), 3);
+  pages.put(2, [{ ...upload, date: feb }]);
+  assert.equal(pages.skipped(), 4);
+  assert.equal(pages.days().get(jan).items.length, 1);
+  assert.equal(pages.has(2), true);
 });
 
-test('an earlier or later month needs only one direction from the starting page', async () => {
-  assert.equal((await scan({origin:1},1,4)).length,6);
-  assert.equal((await scan({origin:5},2,5)).length,6);
+test('invalid page numbers and skipped counts cannot replace valid data', () => {
+  const pages = create();
+  pages.put(1, [video]);
+  for (const bad of [-1, 1.5, NaN, '1', Infinity, Number.MAX_SAFE_INTEGER + 1]) {
+    assert.throws(() => pages.put(bad, []), RangeError);
+    assert.throws(() => pages.put(1, [], bad), RangeError);
+  }
+  assert.throws(() => pages.put(0, []), RangeError);
+  assert.equal(pages.days().get(jan).items.length, 1);
 });
 
-test('a scan also verifies intervening months but excludes the unfinished edge', async () => {
-  await scan({origin:0, covered:['2027-01','2027-02','2027-03']},0,4);
+test('a month or a day may span multiple pasted pages and contain uncertain rows', () => {
+  const pages = create();
+  pages.put(1, [{ ...upload, date: feb }, upload, draft]);
+  pages.put(2, [{ ...upload, time: '07:00' }, { ...upload, uncertain: true }, draft]);
+  const day = pages.days().get(jan);
+  assert.deepEqual(day.items.map(item => item.time), ['07:00', '18:00']);
+  assert.equal(day.unknown, 1);
+  assert.equal(pages.days().get(feb).items.length, 1);
+  assert.deepEqual(pages.drafts().map(item => item.pageNumber), [1, 2]);
 });
 
-test('empty months stop at a date gap or at the relevant end of the list', async () => {
-  const rows = [dates[0],dates[1],['2027-02-01','2026-12-31','2026-12-25'],dates[5],dates[6]];
-  assert.equal((await scan({rows,origin:2},2,2)).length,0);
-  assert.equal((await scan({month:'2027-04'},0,3)).length,0);
-  assert.equal((await scan({month:'2026-10'},3,6)).length,0);
+test('anonymous uploads and drafts stay distinct across pages and stable after reordering', () => {
+  const pages = create();
+  const rows = [upload, draft, upload, draft];
+  pages.put(1, rows);
+  pages.put(2, rows);
+  const ids = () => [...pages.days().get(jan).items, ...pages.drafts()].map(item => item.id).sort();
+  const before = ids();
+  assert.equal(new Set(before).size, 8);
+  assert.ok(before.every(id => id && !/^[\w-]{11}$/.test(id)));
+  pages.put(1, [...rows].reverse());
+  assert.deepEqual(ids(), before);
+  assert.equal(upload.id, undefined);
+  assert.equal(draft.id, undefined);
 });
 
-test('ascending list honors the same inclusive month boundaries', async () => {
-  const rows = dates.map(page=>page.slice().reverse()).reverse();
-  assert.equal((await scan({rows,order:'ascending'},2,4)).length,6);
+test('newest real ID wins through moves, draft transitions and page replacements', () => {
+  const pages = create();
+  pages.put(1, [video, video]);
+  assert.equal(pages.days().get(jan).items.length, 1);
+  pages.put(2, [{ ...video, date: feb }]);
+  assert.equal(pages.days().has(jan), false);
+  pages.put(3, [{ ...draft, id: video.id }]);
+  assert.equal(pages.days().size, 0);
+  assert.equal(pages.drafts().length, 1);
+  pages.put(4, [video]);
+  assert.equal(pages.drafts().length, 0);
+  pages.put(4, []);
+  assert.equal(pages.days().size, 0);
+  assert.equal(pages.drafts().length, 0);
+  pages.put(1, [video]);
+  pages.put(3, [{ id: video.id, removed: true }]);
+  assert.equal(pages.days().size, 0);
 });
 
-test('unknown order or unreadable dates require a full scan', async () => {
-  assert.equal((await scan({order:null},0,6)).length,6);
-  const rows = dates.slice();
-  rows[3] = ['2027-01-31',null,'2027-01-01'];
-  assert.equal((await scan({rows},0,6)).length,5);
+test('duplicate detection compares all submitted rows in order, excluding local artwork', () => {
+  const pages = create();
+  pages.put(3, [video, upload, draft]);
+  pages.thumbnail(video.id, 'blob:preview');
+  const reorderedKeys = { time: upload.time, date: jan, title: upload.title, thumbnail: 'blob:other' };
+  assert.equal(pages.duplicate([video, reorderedKeys, draft]), 3);
+  assert.equal(pages.duplicate([video, draft, upload]), null);
+  assert.equal(pages.duplicate([video, upload]), null);
+  assert.equal(pages.duplicate([video, { ...upload, time: '18:01' }, draft]), null);
+  pages.put(3, [draft]);
+  assert.equal(pages.duplicate([video, upload, draft]), null);
 });
 
-test('undated drafts do not hide month boundaries or add calendar entries', async () => {
-  const rows = dates.slice();
-  rows[2] = ['draft','2027-02-01','2027-01-31'];
-  rows[3] = ['2027-01-31','draft','2027-01-01'];
-  rows[4] = ['2027-01-01','2026-12-31','draft'];
-  const items = await scan({rows,covered:['2027-01']},2,4);
-  assert.equal(items.length,4);
-  const ascending = rows.map(page=>page.slice().reverse()).reverse();
-  assert.equal((await scan({rows:ascending,order:'ascending',covered:['2027-01']},2,4)).length,4);
+test('only explicit blob attachments persist and follow an identified upload', () => {
+  const pages = create();
+  pages.put(1, [{ ...video, thumbnail: 'https://example.invalid/photo' }]);
+  assert.equal(pages.days().get(jan).items[0].thumbnail, undefined);
+  assert.equal(pages.thumbnail(video.id, 'https://example.invalid/photo'), false);
+  assert.equal(pages.thumbnail('missing', 'blob:preview'), false);
+  assert.deepEqual(pages.images(), []);
+  pages.thumbnail(video.id, 'blob:original');
+  pages.put(2, [{ ...video, date: feb }]);
+  assert.equal(pages.days().get(feb).items[0].thumbnail, 'blob:original');
+  pages.thumbnail(video.id, 'blob:updated');
+  assert.deepEqual(pages.images(), ['blob:updated']);
+  pages.put(1, [{ ...draft, id: video.id }]);
+  assert.equal(pages.drafts()[0].thumbnail, 'blob:updated');
+  pages.thumbnail(video.id, null);
+  assert.deepEqual(pages.images(), []);
 });
 
-test('a page of only drafts cannot establish a date boundary', async () => {
-  const rows = dates.slice();
-  rows[3] = ['draft','draft','draft'];
-  assert.equal((await scan({rows},0,6)).length,3);
+test('replacing anonymous rows keeps artwork only on unchanged rows', () => {
+  const pages = create();
+  pages.put(2, [upload, draft]);
+  const id = pages.days().get(jan).items[0].id;
+  pages.thumbnail(id, 'blob:art');
+  pages.thumbnail(pages.drafts()[0].id, 'blob:art');
+  assert.deepEqual(pages.images(), ['blob:art']);
+  pages.put(2, [upload]);
+  assert.equal(pages.days().get(jan).items[0].thumbnail, 'blob:art');
+  pages.put(2, [{ ...upload, title: 'Different' }]);
+  assert.notEqual(pages.days().get(jan).items[0].id, id);
+  assert.deepEqual(pages.images(), []);
 });
 
-test('a later date out of order reopens the side previously considered complete', async () => {
-  const rows = dates.slice();
-  rows[3] = ['2027-02-10','2027-01-15','2027-01-01'];
-  assert.equal((await scan({rows,origin:2},0,6)).length,5);
+test('Videos and Shorts are isolated and clearing one releases all its state', () => {
+  const videos = create();
+  const shorts = create();
+  for (const pages of [videos, shorts]) pages.put(1, [video, draft], 2);
+  videos.thumbnail(video.id, 'blob:art');
+  videos.clear();
+  assert.deepEqual(videos.numbers(), []);
+  assert.equal(videos.next(), 1);
+  assert.equal(videos.skipped(), 0);
+  assert.equal(videos.duplicate([video, draft]), null);
+  assert.equal(videos.days().size, 0);
+  assert.deepEqual(videos.drafts(), []);
+  assert.deepEqual(videos.images(), []);
+  assert.equal(shorts.days().get(jan).items.length, 1);
+  assert.equal(shorts.drafts().length, 1);
+  assert.deepEqual(shorts.images(), []);
+});
+
+test('removing one stale page releases its images, warnings and drafts only', () => {
+  const pages = create();
+  pages.put(4, [video,draft], 1);
+  pages.put(5, [{...upload,date:feb}]);
+  pages.thumbnail(video.id, 'blob:art');
+  pages.remove(4);
+  assert.deepEqual(pages.images(), []);
+  assert.equal(pages.skipped(), 0);
+  assert.deepEqual(pages.drafts(), []);
+  assert.deepEqual(pages.numbers(), [5]);
+  assert.equal(pages.next(), 6);
+  assert.deepEqual([...pages.days().keys()], [feb]);
 });

@@ -1,33 +1,39 @@
 # TubeAgenda privacy policy
 
-Effective December 29, 2026
+TubeAgenda builds a monthly calendar for Videos and Shorts. It has no developer-operated server, advertising or analytics. The way it reads your schedule depends on the build you use.
 
-TubeAgenda adds a calendar to the Videos and Shorts tabs in YouTube Studio. It uses your existing Studio session. The extension runs in your browser and has no developer-operated server, analytics, or advertising.
+## Calendar tab with manual import
 
-## What the extension reads
+**You choose what to share with the extension.** The toolbar button opens or returns to a TubeAgenda tab. Before your first import, the extension explains its data use and asks you to select **Allow and continue**. Choose **Not now** to leave it off. An older version’s on/off setting does not count as consent.
 
-While enabled on `studio.youtube.com`, TubeAgenda checks the page address and watches for page changes so it can show the calendar controls in the right place.
+### What the calendar uses
 
-- On the Videos and Shorts tabs, it uses the channel identifier, selected tab, filters, and sort order to keep schedules separate.
-- It reads the upload list to identify scheduled videos and drafts. This includes titles, video IDs, editor links, visibility, dates, publishing times, thumbnail addresses, and page ranges. Some entries may be private or unpublished.
-- It uses Studio’s scheduling tooltips to find missing times, including when you hover over or focus a scheduled row. It reads your browser’s time zone to label the calendar.
+- TubeAgenda processes the text you paste or type, which may include private or unpublished information. It looks for titles, visibility, dates, publishing times, draft status, optional video IDs or Studio editor links, and page ranges. It uses these to organize pages, count scheduled uploads by day and show details and editor links. Copy only the rows you need.
+- If you select local image files, the calendar uses them as thumbnail previews. It does not fetch thumbnails from YouTube.
+- The extension has no site access. It cannot read Studio pages, operate pagination controls or monitor your clipboard. The toolbar looks for TubeAgenda’s own calendar tab so you can return to your imports.
 
-TubeAgenda does not read your passwords or sign-in cookies, request a separate Google login, or access your browser’s history database.
+### Where your data goes
 
-## How the data is used
+TubeAgenda processes imports and images in the calendar tab on this device. It does not transmit them to the developer or any outside service. Only the version of the disclosure you accepted and your preview preference are saved in local extension storage.
 
-TubeAgenda uses this information to display daily counts, previews, publishing times, drafts, and links to Studio’s editor. When you refresh a month or open a day, it may navigate between Studio list pages and request scheduling tooltips. You decide whether to save any changes in Studio.
+If you choose to open a link, your browser contacts that site. An editor link includes the video ID. YouTube and GitHub handle these visits under [Google’s privacy policy](https://policies.google.com/privacy) and [GitHub’s privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement), respectively.
 
-Studio loads pages and editor links from YouTube. Thumbnail view may request images from YouTube’s image servers (`ytimg.com`) using the HTTPS addresses Studio supplies. These requests go to Google or YouTube and may include video identifiers and network information such as your IP address. Their handling is covered by [Google’s privacy policy](https://policies.google.com/privacy).
+### Your controls
 
-TubeAgenda does not send your schedule to its developer, sell your information, or share it with advertisers or data brokers. TubeAgenda’s use and transfer of user data complies with the [Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/policies#protecting-user-privacy), including the [Limited Use requirements](https://developer.chrome.com/docs/webstore/program-policies/limited-use).
+- **Clear pages** clears the selected Videos or Shorts list in the current calendar tab. Closing or reloading the tab clears both lists and their local images.
+- **Turn off** withdraws consent and clears imports across open TubeAgenda tabs. Your preview choice stays saved. To opt back in, review the disclosure and select **Allow and continue**.
+- Removing the extension clears its local settings. These controls leave your original files, clipboard, browser history and uploads in Studio unchanged. Your browser and operating system manage their own history and clipboard separately.
 
-## Storage and controls
+## Earlier releases through v0.4.0
 
-- The extension keeps schedule and draft details in the Studio tab’s memory. Turning TubeAgenda off, closing the tab, or reloading it clears those details. An enabled extension can read the list again after a reload.
-- Only the on/off setting and the choice of titles or thumbnails are saved in the extension’s local browser storage. You can change them with the toolbar icon and calendar controls. Removing TubeAgenda clears these preferences.
-- Your videos and publishing settings stay in YouTube Studio. Removing TubeAgenda does not change them. Your browser and YouTube manage their own caches and history separately.
+The older embedded calendar starts enabled. On `studio.youtube.com` it reads the page address and observes page changes. It uses the channel ID, selected tab, filters and sort order to keep schedules separate. It reads upload titles, video IDs, editor links, visibility, dates, publishing times, thumbnail addresses, page ranges and drafts, including private or unpublished information. It uses the browser’s time zone to label the calendar.
 
-## Questions
+These releases can navigate Studio list pages and trigger or read scheduling tooltips to show counts, times and previews. They can also read tooltips when you hover over or focus a scheduled row. Studio pages and editor links load from YouTube. Thumbnail previews may load from `ytimg.com`. Requests can include video identifiers and your IP address and are covered by [Google’s privacy policy](https://policies.google.com/privacy).
 
-Open a [GitHub issue](https://github.com/joaobispo2077/tube-agenda/issues) for general questions. Issues are public. Omit private titles, channel details, signed image links, and account information.
+The embedded calendar keeps uploads in the Studio tab’s memory. Switching it off via the toolbar, reloading or closing that tab clears the data. An enabled extension can read the list again after reload. Only the on/off and preview settings are saved locally until you remove the extension.
+
+## All versions
+
+TubeAgenda does not read passwords or sign-in cookies, request a separate Google login, sell data or share it with advertisers or data brokers. TubeAgenda’s use and transfer of user data complies with the [Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/policies#protecting-user-privacy), including the [Limited Use requirements](https://developer.chrome.com/docs/webstore/program-policies/limited-use).
+
+For general questions, open a [GitHub issue](https://github.com/joaobispo2077/tube-agenda/issues). Issues are public. Omit private titles, channel details, signed image links and account information.

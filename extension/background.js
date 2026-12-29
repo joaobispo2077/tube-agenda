@@ -1,25 +1,28 @@
-// Serialize clicks so two quick toggles never read the same saved value.
-let pending = Promise.resolve();
+'use strict';
 
-function updateAction(toggle = false) {
-  pending = pending.then(async () => {
-    let { enabled } = await chrome.storage.local.get({ enabled: true });
-    if (toggle) {
-      enabled = !enabled;
-      await chrome.storage.local.set({ enabled });
+async function openCalendar() {
+  const url = chrome.runtime.getURL('calendar.html');
+  // Only inspect this extension's own pages. A second click should keep imports.
+  if (chrome.runtime.getContexts) {
+    const [page] = await chrome.runtime.getContexts({contextTypes:['TAB'],documentUrls:[url]});
+    if (page && page.tabId >= 0) {
+      try {
+        await chrome.tabs.update(page.tabId,{active:true});
+        await chrome.windows.update(page.windowId,{focused:true});
+        return;
+      } catch {
+        // The calendar tab or its window may have closed in the meantime.
+      }
     }
-    const title = enabled
-      ? "TubeAgenda is on. Click to turn off."
-      : "TubeAgenda is off. Click to turn on.";
-    await Promise.all([
-      chrome.action.setTitle({ title }),
-      chrome.action.setBadgeBackgroundColor({ color: "#53555C" }),
-      chrome.action.setBadgeText({ text: enabled ? "" : "OFF" }),
-    ]);
-  }).catch(error => console.error("Could not update TubeAgenda", error));
-  return pending;
+  }
+  await chrome.tabs.create({url});
 }
 
-chrome.action.onClicked.addListener(() => updateAction(true));
-chrome.runtime.onInstalled.addListener(() => updateAction());
-chrome.runtime.onStartup.addListener(() => updateAction());
+let pending = Promise.resolve();
+chrome.action.onClicked.addListener(()=>{
+  pending = pending.then(openCalendar).catch(()=>console.error('Could not open TubeAgenda'));
+  return pending;
+});
+
+// An older toolbar toggle is not consent for the new import flow.
+chrome.runtime.onInstalled.addListener(()=>chrome.storage.local.remove('enabled'));

@@ -5,188 +5,229 @@ import { join, resolve } from 'node:path';
 import { chromium } from 'playwright';
 
 const extension = resolve('dist/unpacked');
-const studio = 'https://studio.youtube.com';
-const channel = '/channel/UCexample/videos/';
+const studio = 'https://studio.youtube.com/channel/UCexample/videos/short';
+const editor = 'https://studio.youtube.com/video/Fixture0001/edit';
+const title = 'Dawn <img src="https://example.invalid/pixel">';
+const first = [
+  '2099-04-05 08:30\tSpring',
+  '2099-03-20 09:45\t' + title + '\t' + editor + '?secret=ignored#anchor',
+  '2099-03-20 12:00\tLunch',
+  '2099-03-20\tUnsafe\thttps://example.invalid/video/Fixture0001/edit',
+  'Draft\tNext edit\tDraft000001'
+].join('\n');
+// An offline selection from a second Studio page, including its footer.
+const second = [
+  '0:43', 'Late cut', 'Scheduled', 'Mar 20, 2099, 7:30 PM', 'Scheduled',
+  '0:18', 'Early draft', 'Draft', 'Edit draft',
+  '0:38', 'Old cut', 'Public', 'Mar 17, 2099', 'Published',
+  'Rows per page: 3', '4–6 of about 10'
+].join('\n');
 
-// This function runs in the page's main world. The packaged extension supplies
-// all calendar code, storage and styles in its normal Chromium environment.
-function renderStudio() {
-  const list = document.querySelector('ytcp-video-list');
-  const pages = [
-    [['May 1', 'Future']],
-    [['Apr 5', 'Next month'], ['Mar 20', 'Dawn'], [null, 'Unfinished']],
-    [['Mar 20', 'Dusk', '19:30'], ['Mar 20', 'Lunch', '12:15'], ['Mar 16', 'Published']],
-    [['Mar 13', 'No image'], ['Mar 12', 'Broken image'], ['Feb 27', 'Last month']],
-    [['Jan 1', 'Archive']],
-  ];
-  window.visits = [];
-  function show(index) {
-    window.visits.push(index);
-    const videos = location.pathname.endsWith('/upload');
-    const rows = videos ? [['Mar 9', 'Long video', '14:05'], [null, 'Long draft']] : pages[index];
-    const start = index * 4 + 1;
-    list.innerHTML = '<div class="tablecell-date" aria-sort="descending">Date</div>';
-    rows.forEach(([date, title, time = '08:15'], i) => {
-      const row = document.createElement('ytcp-video-row');
-      if (date === null) {
-        const href = videos ? ' href="/video/Draft000001/edit"' : '';
-        row.innerHTML = '<a id="video-title"' + href + '>' + title + '</a>' +
-          '<div class="tablecell-visibility"><span>' + (videos ? 'Rascunho' : 'Draft') +
-          '</span></div><div class="tablecell-date"></div>';
-        list.append(row);
-        return;
-      }
-      const n = index * 3 + i + 1;
-      const id = 'Fixture' + String(n).padStart(4, '0');
-      const path = n % 2 ? 'vi/' + id + '/hqdefault.jpg' : 'vi_webp/' + id + '/mqdefault.webp';
-      const image = n === 10 ? '' : '<img data-src="https://i.ytimg.com/' + path + '?token=sample">';
-      const state = title === 'Published' ? 'Published' : 'Scheduled';
-      row.innerHTML = image + '<a id="video-title" href="/video/' + id + '/edit">' + title + '</a>' +
-        '<div class="tablecell-visibility">' + state + '</div>' +
-        '<div class="tablecell-date"><div>' + date + ', 2099</div>' + state + '</div>';
-      const cell = row.querySelector('.tablecell-visibility');
-      if (title === 'Dawn') {
-        const tip = document.createElement('div');
-        tip.setAttribute('role', 'tooltip');
-        tip.textContent = 'Scheduled to become public on Mar 20, 2099 at 6:05 AM';
-        cell.onmouseenter = () => document.body.append(tip);
-        cell.onmouseleave = () => tip.remove();
-      } else if (state === 'Scheduled') cell.title = 'Scheduled for ' + date + ', 2099, ' + time;
-      list.append(row);
-    });
-    // Studio sometimes shows a short page (5–7) and resumes at 9, not 8.
-    const footer = document.createElement('ytcp-table-footer');
-    footer.innerHTML = 'Rows per page: <span id="page-size">4</span> ' +
-      start + '–' + (start + rows.length - 1) + ' of ' + (videos ? '2' : 'about 17');
-    for (const step of [-1, 1]) {
-      const button = document.createElement('button');
-      button.id = step < 0 ? 'navigate-before' : 'navigate-after';
-      button.textContent = step < 0 ? 'Previous' : 'Next';
-      button.disabled = videos || !pages[index + step];
-      button.onclick = () => setTimeout(() => show(index + step), 30);
-      footer.append(button);
-    }
-    list.append(footer);
-  }
-  document.querySelector('#videos').onclick = () => {
-    history.pushState(null, '', 'upload');
-    show(0);
-  };
-  show(2);
+async function paste(page, text, number) {
+  await page.click('.ta-add');
+  await page.fill('#text', text);
+  if (number) await page.fill('#number', String(number));
 }
 
-const html = `<!doctype html><html lang="en"><meta charset="utf-8"><style>
-  body { margin:24px; font:14px Arial,sans-serif; }
-  ytcp-video-list, ytcp-video-section, ytcp-table-footer { display:block; }
-  ytcp-video-row { display:flex; gap:24px; padding:12px; }
-</style><button id="videos">Videos</button>
-<ytcp-video-section><ytcp-video-list></ytcp-video-list></ytcp-video-section>
-<script>(${renderStudio})()</script></html>`;
+async function chooseImage(page, file) {
+  const chooser = page.waitForEvent('filechooser');
+  await page.locator('.ta-choose').first().click();
+  await (await chooser).setFiles(file);
+}
 
-test('installed ZIP works against offline Studio pages', { timeout: 60_000 }, async t => {
+async function checkConsent(page) {
+  await page.waitForSelector('#welcome');
+  assert.match(await page.textContent('#welcome'), /pasted text/i);
+  assert.match(await page.textContent('#welcome'), /thumbnail/i);
+  assert.equal(await page.isVisible('#sources'), false);
+  assert.equal(await page.locator('#tube-agenda, #text, input[type=file]').count(), 0);
+}
+
+async function checkPages(page) {
+  await paste(page, second);
+  assert.equal(await page.inputValue('#number'), '2');
+  assert.match(await page.textContent('#result'), /1 scheduled · 1 draft/);
+  await page.click('#save');
+  assert.equal(await page.textContent('.ta-heading'), 'March 2099');
+  assert.match(await page.textContent('.ta-zone'), /Suggested page · 3/);
+
+  await paste(page, first);
+  assert.equal(await page.inputValue('#number'), '3');
+  await page.fill('#number', '1');
+  assert.match(await page.textContent('#result'), /1 unrecognized/);
+  assert.equal(await page.locator('#preview img, #preview a').count(), 0);
+  await page.click('#save');
+  assert.match(await page.textContent('.ta-status'), /3 scheduled this month.*Imported pages only · 1, 2.*1 unrecognized/);
+  assert.equal(await page.textContent('[data-date="2099-03-20"] .ta-count'), '3');
+  assert.equal(await page.locator('.ta-grid button').count(), 1);
+  await page.click('.ta-draft-summary');
+  assert.deepEqual(await page.locator('.ta-draft-title').allTextContents(), ['Next edit', 'Early draft']);
+  assert.equal(await page.getAttribute('a.ta-draft-title', 'href'), 'https://studio.youtube.com/video/Draft000001/edit');
+
+  await paste(page, first);
+  assert.equal(await page.inputValue('#number'), '3');
+  assert.equal(await page.isDisabled('#save'), true);
+  assert.match(await page.textContent('#result'), /Already imported as page 1/);
+  await page.click('#cancel');
+  assert.equal(await page.locator('#text').count(), 0);
+
+  await paste(page, '2099-03-20 21:30\tRescheduled', 2);
+  assert.match(await page.textContent('#save'), /Replace page/);
+  await page.click('#save');
+  assert.equal(await page.locator('.ta-draft-row').count(), 1);
+  await page.click('.ta-next');
+  assert.equal(await page.textContent('.ta-heading'), 'April 2099');
+  assert.match(await page.textContent('.ta-status'), /1 scheduled this month/);
+  await page.click('.ta-prev');
+}
+
+async function checkDetails(page, file) {
+  await page.click('[data-date="2099-03-20"]');
+  assert.deepEqual(await page.locator('.ta-item .ta-time').allTextContents(), ['09:45', '12:00', '21:30']);
+  assert.deepEqual(await page.locator('.ta-full-title').allTextContents(), [title, 'Lunch', 'Rescheduled']);
+  assert.equal(await page.locator('.ta-details img').count(), 0);
+  const link = page.locator('a.ta-full-title');
+  assert.equal(await link.count(), 1);
+  assert.equal(await link.getAttribute('href'), editor);
+  assert.equal(await link.getAttribute('rel'), 'noopener noreferrer');
+  const popup = page.waitForEvent('popup');
+  await link.click();
+  const opened = await popup;
+  await opened.waitForURL(editor);
+  assert.equal(await opened.evaluate(() => window.opener === null && !document.referrer), true);
+  await opened.close();
+
+  await chooseImage(page, {name:'test.svg', mimeType:'image/svg+xml', buffer:Buffer.from('<svg/>')});
+  assert.match(await page.locator('.ta-details [role=alert]').first().textContent(), /PNG/);
+  await chooseImage(page, file);
+  await page.click('.ta-close');
+  assert.equal(await page.locator('.ta-grid img').count(), 0);
+  await page.click('.ta-thumbnails');
+  const image = page.locator('.ta-grid img').first();
+  await image.scrollIntoViewIfNeeded();
+  await image.evaluate(img => img.decode());
+  assert.match(await image.getAttribute('src'), /^blob:chrome-extension:/);
+  assert.equal(await image.getAttribute('alt'), title);
+}
+
+async function checkShorts(page, file) {
+  await page.click('#shorts');
+  assert.match(await page.textContent('.ta-status'), /first Shorts page/);
+  await paste(page, '2099-01-31\tShort finale\nDraft\tStoryboard');
+  await page.click('#save');
+  assert.equal(await page.textContent('.ta-heading'), 'January 2099');
+  await page.click('[data-date="2099-01-31"]');
+  assert.equal(await page.textContent('.ta-item .ta-time'), 'Time unavailable');
+  await chooseImage(page, file);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.ta-shorts img');
+  await page.click('#clear');
+  await page.click('#keep');
+  assert.equal(await page.locator('.ta-draft-row').count(), 1);
+  await page.click('#clear');
+  await page.click('#proceed');
+  assert.equal(await page.locator('.ta-grid button, .ta-draft-row, .ta-grid img').count(), 0);
+  await page.click('#videos');
+  assert.equal(await page.textContent('.ta-heading'), 'March 2099');
+  assert.equal(await page.locator('.ta-grid img').count(), 1);
+}
+
+test('packaged calendar keeps user-provided pages local until reload or revocation', {timeout:60_000}, async t => {
   const manifest = JSON.parse(await readFile(join(extension, 'manifest.json'), 'utf8'));
   const context = await chromium.launchPersistentContext('', {
-    channel: 'chromium', headless: true, viewport: { width: 1600, height: 1000 },
+    channel: 'chromium', headless: true, offline: true, viewport: {width: 1600, height: 1000},
     args: ['--disable-extensions-except=' + extension, '--load-extension=' + extension],
   });
   t.after(() => context.close());
-  context.setDefaultTimeout(10_000);
-  const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
-  assert.equal(await worker.evaluate(() => chrome.runtime.getManifest().version), manifest.version);
-
-  const requests = new Set();
+  context.setDefaultTimeout(8_000);
   const errors = [];
-  await context.route('**/*', route => {
-    const url = new URL(route.request().url());
-    if (url.origin === studio && url.pathname === channel + 'short')
-      return route.fulfill({ contentType: 'text/html', body: html });
-    if (url.origin === studio && url.pathname.startsWith('/video/'))
-      return route.fulfill({ contentType: 'text/html', body: '<h1>Editor</h1>' });
-    if (url.origin === 'https://i.ytimg.com') {
-      requests.add(url.pathname);
-      return url.pathname.includes('Fixture0011') ? route.fulfill({ status: 404 })
-        : route.fulfill({ contentType: 'image/svg+xml',
-          body: '<svg xmlns="http://www.w3.org/2000/svg" width="90" height="160"><rect width="90" height="160" fill="teal"/></svg>' });
-    }
-    if (url.pathname !== '/favicon.ico') errors.push('Unexpected request ' + url.href);
+  context.on('weberror', event => errors.push(event.error().message));
+  const requests = [];
+  await context.route(/^https?:/, route => {
+    const url = route.request().url();
+    requests.push(url);
+    if (url === studio) return route.fulfill({contentType:'text/html',
+      body:'<ytcp-video-list><ytcp-video-row>Uncopied upload</ytcp-video-row></ytcp-video-list>'});
+    if (url === editor) return route.fulfill({contentType:'text/html',body:'<h1>Mock editor</h1>'});
     return route.abort();
   });
-  const page = context.pages()[0];
-  page.on('pageerror', error => errors.push(error.message));
-  await page.goto(studio + channel + 'short');
-  const $ = selector => page.locator(selector);
-  const day = $('[data-date="2099-03-20"]');
-  const visits = () => page.evaluate(() => window.visits);
-  const prefs = () => worker.evaluate(() => chrome.storage.local.get(null));
-  const setEnabled = enabled => worker.evaluate(value => chrome.storage.local.set({ enabled: value }), enabled);
+  const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
+  assert.equal(await worker.evaluate(() => chrome.runtime.getManifest().version), manifest.version);
+  const permissions = await worker.evaluate(() => chrome.permissions.getAll());
+  assert.deepEqual(permissions.origins, []);
+  assert.deepEqual(permissions.permissions, ['storage']);
+  const url = await worker.evaluate(() => chrome.runtime.getURL('calendar.html'));
+  const site = context.pages()[0];
+  await site.goto(studio);
+  const page = await context.newPage();
+  const storage = () => page.evaluate(() => chrome.storage.local.get(null));
 
-  await $('.ta-open').click();
-  assert.equal(await day.locator('.ta-count').textContent(), '2');
-  assert.deepEqual(await day.locator('.ta-title').allTextContents(), ['Lunch', 'Dusk']);
-  assert.match(await $('.ta-status').textContent(), /Partial schedule/);
-  assert.equal(await $('.ta-drafts').count(), 0, 'hide the section until a draft is found');
-  assert.deepEqual(await visits(), [2]);
-  await $('.ta-refresh').click();
-  await $('.ta-refresh:not([disabled])').waitFor();
-  assert.match(await $('.ta-status').textContent(), /Month checked/, 'Pages visited: ' + (await visits()).join(','));
-  assert.deepEqual(await visits(), [2, 1, 2, 3, 2], 'stop across both month boundaries and restore the starting page');
-  assert.equal(await day.locator('.ta-count').textContent(), '3');
-  assert.equal(await $('[data-date="2099-03-16"] .ta-count').count(), 0, 'ignore published rows');
-  assert.deepEqual(await $('.ta-count').allTextContents(), ['1', '1', '3'],
-    'an undated draft on a short page must not count as a scheduled upload');
-  const drafts = $('.ta-drafts');
-  assert.equal(await drafts.getAttribute('open'), null);
-  await drafts.locator('summary').click();
-  assert.deepEqual(await $('.ta-draft-title').allTextContents(), ['Unfinished']);
-  assert.equal(await $('.ta-draft-page').textContent(), 'Page 2');
-  assert.equal(await drafts.locator('a').count(), 0, 'do not invent draft links');
-  assert.deepEqual(await visits(), [2, 1, 2, 3, 2], 'opening drafts must not navigate');
-  await $('.ta-refresh').click();
-  await $('.ta-refresh:not([disabled])').waitFor();
-  assert.equal(await $('.ta-draft-title').isVisible(), true, 'keep the disclosure open across Refresh');
-  assert.equal(await $('.ta-draft-title').count(), 1);
-  await day.click();
-  await $('.ta-time-status').waitFor({ state: 'detached' });
-  assert.deepEqual(await $('.ta-details .ta-time').allTextContents(), ['06:05', '12:15', '19:30']);
-  assert.deepEqual(await $('.ta-full-title').allTextContents(), ['Dawn', 'Lunch', 'Dusk']);
-  assert.deepEqual((await visits()).slice(-2), [1, 2], 'time lookup restores the starting page');
-  await $('.ta-close').click();
-
-  await $('.ta-thumbnails').click();
-  await page.waitForFunction(() => {
-    const imgs = document.querySelectorAll('[data-date="2099-03-20"] img.ta-thumbnail');
-    return imgs.length === 3 && [...imgs].every(img => img.naturalWidth > 0);
-  });
-  assert.deepEqual(await day.locator('img').evaluateAll(imgs => imgs.map(img => img.src.split('/')[4])),
-    ['Fixture0005', 'Fixture0008', 'Fixture0007']);
-  assert.equal(await $('[data-date="2099-03-13"] .ta-title').textContent(), 'No image');
-  assert.equal(await $('[data-date="2099-03-12"] .ta-title').textContent(), 'Broken image');
-  assert.ok(requests.has('/vi/Fixture0011/hqdefault.jpg'), 'a real image load failed');
-  assert.deepEqual(await prefs(), { thumbnails: true });
-
-  await day.click();
-  const [editor] = await Promise.all([context.waitForEvent('page'), $('.ta-details a').first().click()]);
-  await editor.waitForURL(studio + '/video/Fixture0005/edit');
-  await editor.close();
-  assert.match(await $('.ta-status').textContent(), /may have changed/i);
+  // Neither the old toolbar toggle nor an outdated disclosure grants consent.
+  await worker.evaluate(() => chrome.storage.local.set({enabled:true, consentVersion:0}));
+  await page.goto(url);
+  await checkConsent(page);
+  await page.click('#decline');
+  await page.waitForSelector('#disabled');
+  assert.equal(await page.locator('#tube-agenda, #text').count(), 0);
+  assert.equal((await storage()).consentVersion, 0);
+  await page.evaluate(() => chrome.storage.local.clear());
   await page.reload();
-  await $('.ta-open').click();
-  assert.equal(await $('.ta-thumbnails').getAttribute('aria-pressed'), 'true');
-  await $('#videos').click();
-  await $('#tube-agenda[aria-label="TubeAgenda Videos"] .ta-open').click();
-  assert.equal(await day.locator('.ta-count').count(), 0);
-  await $('[data-date="2099-03-09"] .ta-thumbnail').waitFor();
-  assert.equal(await drafts.getAttribute('open'), null, 'new tab starts collapsed');
-  await drafts.locator('summary').click();
-  assert.deepEqual(await $('.ta-draft-title').allTextContents(), ['Long draft']);
-  assert.equal(await drafts.locator('a').getAttribute('href'), studio + '/video/Draft000001/edit');
-  assert.equal(await $('.ta-count').count(), 1);
-  await setEnabled(false);
-  await $('#tube-agenda').waitFor({ state: 'detached' });
-  await $('ytcp-video-list').waitFor({ state: 'visible' });
-  await setEnabled(true);
-  await $('.ta-open').click();
-  assert.equal(await $('#tube-agenda').count(), 1);
-  assert.deepEqual(await prefs(), { thumbnails: true, enabled: true });
+  await checkConsent(page);
+  await page.click('#decline');
+  await page.click('#review');
+  await page.click('#allow');
+  await page.waitForSelector('.ta-add');
+  assert.deepEqual(await storage(), {consentVersion:1});
+  assert.equal(await page.getAttribute('.ta-titles', 'aria-pressed'), 'true');
+  assert.equal(await page.locator('.ta-grid button').count(), 0);
+  await paste(page, 'No dates here');
+  assert.equal(await page.isDisabled('#save'), true);
+  await page.keyboard.press('Escape');
+  await checkPages(page);
+  assert.deepEqual(requests, [studio]);
+  const file = {name:'sample.png', mimeType:'image/png', buffer:await readFile(join(extension, 'icons/48.png'))};
+  await checkDetails(page, file);
+  await checkShorts(page, file);
+  await page.click('#videos');
+  await paste(page, 'A published page without a schedule', 2);
+  assert.ok(await page.isDisabled('#save'));
+  await page.click('#remove');
+  await page.click('#proceed');
+  assert.equal(await page.locator('#paste').count(), 0);
+  assert.equal(await page.textContent('[data-date="2099-03-20"] .ta-count'), '2');
+  assert.deepEqual(await storage(), {consentVersion:1, thumbnails:true});
+
+  const other = await context.newPage();
+  await other.goto(url);
+  await other.waitForSelector('.ta-add');
+  assert.equal(await other.locator('.ta-grid button').count(), 0);
+  await paste(other, '2099-01-01\tTransient');
+  await other.click('#save');
+  await other.waitForSelector('.ta-grid button');
+  await other.reload();
+  await other.waitForSelector('.ta-add');
+  assert.equal(await other.getAttribute('.ta-thumbnails', 'aria-pressed'), 'true');
+  assert.equal(await other.locator('.ta-grid button').count(), 0);
+
+  await paste(other, '2099-02-01\tTemporary');
+  await other.click('#save');
+  await paste(other, '2099-02-02\tUnsubmitted');
+  await page.click('#off');
+  await page.click('#proceed');
+  for (const tab of [page, other]) {
+    await checkConsent(tab);
+    assert.equal(await tab.locator('#paste, #preview, .ta-grid img').count(), 0);
+  }
+  assert.deepEqual(await storage(), {thumbnails:true});
+  await other.click('#allow');
+  for (const tab of [page, other]) {
+    await tab.waitForSelector('.ta-add');
+    assert.equal(await tab.locator('.ta-grid button, .ta-draft-row, .ta-grid img').count(), 0);
+    await tab.click('#shorts');
+    assert.equal(await tab.locator('.ta-grid button, .ta-draft-row, .ta-grid img').count(), 0);
+  }
+  assert.equal(await site.locator('#tube-agenda').count(), 0);
+  assert.equal(await site.textContent('body'), 'Uncopied upload');
+  assert.deepEqual(requests, [studio, editor]);
   assert.deepEqual(errors, []);
 });

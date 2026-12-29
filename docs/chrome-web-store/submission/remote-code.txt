@@ -1,1 +1,1 @@
-All JavaScript and CSS ship in the extension package. TubeAgenda does not download or execute remote code. Thumbnail previews use HTTPS image URLs supplied by Studio from YouTube’s ytimg.com hosts. These resources are images only.
+All scripts and styles ship with the extension. TubeAgenda does not download or execute remote code. The calendar shows packaged assets and images the user selects from local files. Extension pages block network connections. Links open only when the user chooses them.

@@ -59,7 +59,7 @@ test('a matching checksum cannot hide archive drift, wrong versions or extra ent
   const name = packageExtension({root,version});
   const path = join(root,'dist',name);
   const bytes = readFileSync(path);
-  for (const file of ['manifest.json','content.js','extra.js']) {
+  for (const file of ['manifest.json','app.js','extra.js']) {
     const data = unzipSync(bytes);
     data[file] = file === 'manifest.json'
       ? Buffer.from(Buffer.from(data[file]).toString().replace(version,'42.9.12'))

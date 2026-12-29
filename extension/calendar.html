@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>TubeAgenda · Upload calendar</title>
+  <link rel="icon" href="icons/48.png">
+  <link rel="stylesheet" href="calendar.css">
+  <script defer src="schedule.js"></script>
+  <script defer src="pages.js"></script>
+  <script defer src="import.js"></script>
+  <script defer src="calendar.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand"><img src="icons/48.png" width="32" height="32" alt="">TubeAgenda</div>
+    <div id="sources" role="group" aria-label="Upload type" hidden>
+      <button id="videos" aria-pressed="true">Videos</button>
+      <button id="shorts" aria-pressed="false">Shorts</button>
+    </div>
+    <div id="settings" hidden>
+      <button id="clear">Clear pages</button>
+      <button id="off">Turn off</button>
+    </div>
+  </header>
+  <main>
+    <p id="problem" role="alert" hidden></p>
+    <section id="welcome" aria-labelledby="title" hidden>
+      <img src="icons/128.png" alt="" width="68" height="68">
+      <h1 id="title">Your month of uploads</h1>
+      <p>Build a private calendar from pages you copy from YouTube Studio. You choose what to paste and when.</p>
+      <h2>What TubeAgenda uses</h2>
+      <p>TubeAgenda reads pasted text on this device to group titles, dates, times, draft status and optional video IDs or editor links by day. You can also choose local thumbnail files for previews.</p>
+      <h2>What stays on this device</h2>
+      <p>Imports and images stay in this tab until you clear them, reload or close it. TubeAgenda sends no data, reads no sites and has no background clipboard access.</p>
+      <p>Only your consent and preview preference are saved locally. <strong>Turn off</strong> revokes consent and clears all imports. Opening a link takes you to the linked site.</p>
+      <div class="actions">
+        <a href="https://github.com/joaobispo2077/tube-agenda/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer">Privacy policy</a>
+        <button id="decline">Not now</button>
+        <button id="allow" class="primary">Allow and continue</button>
+      </div>
+    </section>
+    <section id="disabled" hidden>
+      <h1>TubeAgenda is off</h1>
+      <p>You can close this tab or review how your data is used.</p>
+      <button id="review" class="primary">Review privacy choices</button>
+    </section>
+    <div id="calendar"></div>
+    <div id="help" hidden>
+      <span>Pages stay in this tab until cleared, closed or reloaded.</span>
+      <a href="https://studio.youtube.com/" target="_blank" rel="noopener noreferrer">Open YouTube Studio ↗</a>
+    </div>
+    <dialog id="confirm" aria-labelledby="question">
+      <h2 id="question"></h2>
+      <p id="consequence"></p>
+      <div class="actions"><button id="keep" autofocus>Cancel</button><button id="proceed" class="primary"></button></div>
+    </dialog>
+    <template id="importer">
+      <dialog id="paste" aria-labelledby="paste-title">
+        <h2 id="paste-title"></h2>
+        <p>Sort by date in Studio. Select the upload rows on one page, copy and paste them below. Repeat for each page that covers your month.</p>
+        <label for="text">Copied rows</label>
+        <textarea id="text" rows="5" placeholder="Paste here or type a schedule" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
+        <details>
+          <summary>Enter a schedule by hand</summary>
+          <p>Use one line per upload. Separate date and time, title and optional Studio editor URL or video ID with tabs or a spaced vertical bar. You can leave out the time.</p>
+          <code>2027-02-11 08:30 | A night in Tokyo</code>
+        </details>
+        <div class="number">
+          <label for="number">Page number</label>
+          <input type="number" id="number" min="1" max="99999" required autocomplete="off">
+          <span id="detected"></span>
+        </div>
+        <div id="result" role="status"></div>
+        <ul id="preview"></ul>
+        <div class="actions">
+          <button id="remove" hidden>Remove page</button>
+          <button id="cancel">Cancel</button>
+          <button id="save" class="primary" disabled>Add page</button>
+        </div>
+      </dialog>
+    </template>
+  </main>
+</body>
+</html>

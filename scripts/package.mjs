@@ -5,9 +5,9 @@ import {join, resolve} from 'node:path';
 import {isDeepStrictEqual} from 'node:util';
 import {unzipSync, zipSync} from 'fflate';
 
-const scripts = ['schedule.js', 'studio.js', 'pages.js', 'calendar.js', 'content.js'];
+const scripts = ['schedule.js', 'pages.js', 'import.js', 'calendar.js', 'app.js'];
 const icons = Object.fromEntries([16, 32, 48, 128].map(size => [size, `icons/${size}.png`]));
-const files = ['manifest.json', 'background.js', ...scripts, 'calendar.css', ...Object.values(icons)].sort();
+const files = ['manifest.json', 'background.js', ...scripts, 'calendar.html', 'calendar.css', ...Object.values(icons)].sort();
 const secret = /-----BEGIN [\w ]*PRIVATE KEY-----|\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[\w]{40,}|AIza[\w-]{35})\b/;
 
 function checkVersion(version) {
@@ -38,8 +38,7 @@ function sourceFiles(dir, requested) {
     manifest_version:3, name:'TubeAgenda', version:manifest.version, description:manifest.description,
     permissions:['storage'], icons, background:{service_worker:'background.js'},
     action:{default_title:manifest.action?.default_title,default_icon:icons},
-    content_scripts:[{matches:['https://studio.youtube.com/*'],js:scripts,css:['calendar.css'],
-      run_at:'document_idle',all_frames:false}]
+    content_security_policy:{extension_pages:"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; object-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; frame-ancestors 'none'"}
   }), 'Unexpected manifest permissions or extension configuration');
   const version = requested ?? manifest.version;
   checkVersion(version);

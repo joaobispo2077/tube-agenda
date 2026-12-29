@@ -1,42 +1,37 @@
 <div align="center">
   <img src="extension/icons/128.png" width="64" height="64" alt="">
   <h1>TubeAgenda</h1>
-  <p><strong>A monthly calendar for your scheduled Videos and Shorts, right inside YouTube Studio.</strong></p>
+  <p><strong>Turn the YouTube Studio rows you paste into a monthly calendar for Videos and Shorts.</strong></p>
   <p>
-    <a href="https://github.com/joaobispo2077/tube-agenda/releases/latest"><strong>Download from GitHub Releases</strong></a>
-    &nbsp; · &nbsp; <a href="#install-in-chrome-or-vivaldi">Install</a>
-    &nbsp; · &nbsp; <a href="docs/guide.md">GIF walkthroughs</a>
+    <a href="#install-in-chrome-or-vivaldi"><strong>Install</strong></a>
+    &nbsp; · &nbsp; <a href="docs/guide.md">Creator guide</a>
+    &nbsp; · &nbsp; <a href="PRIVACY.md">Privacy policy</a>
   </p>
 </div>
 
-Three uploads on Thursday and nothing on Friday? Select a day to check titles and publishing times. Open a title to move it in Studio, then **Refresh** to confirm the new date.
+Three videos on Thursday and nothing on Friday? Open TubeAgenda from your browser toolbar, paste one or more pages of uploads, and see which days have room. Click a date to check titles and available publishing times.
 
-<picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/calendar.png">
-  <img src="docs/media/demo.gif" alt="TubeAgenda shows a month of video thumbnails, opens Thursday’s three publishing times, then switches between titles and thumbnails.">
-</picture>
+![TubeAgenda’s monthly calendar with local travel thumbnails and daily upload counts.](docs/chrome-web-store/screenshots/01-month.png)
 
 ## Install in Chrome or Vivaldi
 
-1. Open the [latest GitHub Release](https://github.com/joaobispo2077/tube-agenda/releases/latest). Under **Assets**, download `tube-agenda-<version>.zip`. Skip the **Source code** archives.
-2. Extract the ZIP to a folder you’ll keep. Check that it contains `manifest.json`.
-3. Open `chrome://extensions` or `vivaldi://extensions` in the address bar. Turn on **Developer mode**, click **Load unpacked**, and select that folder.
-4. Reload [YouTube Studio](https://studio.youtube.com/). Go to **Content**, choose **Videos** or **Shorts**, then click **Calendar**.
+**Check the version first.** This guide covers the manual import build on `main`. Releases through v0.4.0 used an embedded calendar with automatic Studio access. If the latest release still uses that design, [build from source](#build-from-source) to try the new calendar.
 
-[Watch the installation](docs/guide.md#install-from-github-releases) · [Update TubeAgenda](docs/guide.md#update-tubeagenda)
+1. Open [GitHub Releases](https://github.com/joaobispo2077/tube-agenda/releases). Under **Assets** for a release with manual import, download `tube-agenda-<version>.zip`. Skip the **Source code** archives.
+2. Extract the ZIP to a folder you’ll keep. Open `chrome://extensions` or `vivaldi://extensions` and enable **Developer mode**.
+3. Click **Load unpacked** and choose the folder containing `manifest.json`. Open TubeAgenda from the Extensions menu or toolbar.
+
+**Before you import** · TubeAgenda asks for consent to process pasted titles, dates, times, drafts, video IDs or links and optional local images in the calendar tab. It saves only your consent version and preview choice. Closing or reloading the tab clears your imports. No site access or extra sign-in is required.
 
 ## Plan your month
 
-- **[Check a whole month](docs/guide.md#check-a-whole-month)** · Sort by **Date** in Studio and click **Refresh** in Calendar. A **Partial schedule** warning means some uploads may be missing.
-- **[Preview your lineup](docs/guide.md#see-thumbnails-and-publishing-times)** · Switch between titles and thumbnails. Click a busy day to see all its uploads.
-- **[Find drafts](docs/guide.md#find-drafts)** · Expand **Drafts** below the calendar to see unfinished uploads from the pages checked.
+- **[Combine pages](docs/guide.md#combine-pages)** · Choose Videos or Shorts. Copy rows yourself, select **Add page**, and paste. Only pages you add count toward the totals.
+- **[Check a day](docs/guide.md#check-a-day)** · Review titles and times, add local thumbnails, and open an editor link if supplied. Save any changes in Studio.
+- **[Update your calendar](docs/guide.md#update-your-calendar)** · Copy changed rows again and replace the corresponding page. **Turn off** clears imports across all calendar tabs and revokes consent.
 
-**[Privacy policy](PRIVACY.md)** · TubeAgenda reads your Studio upload list locally and saves only your on/off setting and preview choice. Thumbnail images come from YouTube. Click the toolbar icon to turn TubeAgenda off or back on.
+## Build from source
 
-<details>
-<summary>Development and releases</summary>
-
-Use Node.js 24.10 or newer.
+With Node.js 24.10 or newer, run these commands from the repository root.
 
 ```sh
 npm ci --ignore-scripts
@@ -44,8 +39,4 @@ npx playwright install --no-shell chromium
 npm run check
 ```
 
-The browser test loads the packaged extension against mock Studio pages. Pull requests to `main` must pass the [quality gate](https://github.com/joaobispo2077/tube-agenda/actions/workflows/ci.yml).
-
-Promote a passing commit from `main` to `release` to publish. [Conventional Commits](AGENTS.md) determine the version. Semantic-release publishes the versioned extension ZIP and `SHA256SUMS`.
-
-</details>
+Load `dist/unpacked` using step 3 above. Pull requests to `main` must pass the [quality gate](https://github.com/joaobispo2077/tube-agenda/actions/workflows/ci.yml). Promoting a passing commit to `release` lets semantic-release calculate the version from [Conventional Commits](AGENTS.md) and publish the ZIP and `SHA256SUMS`.
