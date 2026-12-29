@@ -33,7 +33,7 @@ async function scan({rows = dates, origin = 3, order = 'descending', month = '20
       navigation:()=>({previous:control(-1),next:control(1)}),
       read() {
         const start = index * 3 + 1, end = start + 2;
-        const items = rows[index].map((date,i) => ({
+        const items = rows[index].map((date,i) => date === 'draft' ? {removed:true,draft:true} : ({
           id:'video' + (start+i),date,removed:!!date && date < '2027-01-01'
         }));
         return {page:start+':'+end,start,end,pageSize:3,total:rows.length*3,
@@ -89,6 +89,23 @@ test('unknown order or unreadable dates require a full scan', async () => {
   const rows = dates.slice();
   rows[3] = ['2027-01-31',null,'2027-01-01'];
   assert.equal((await scan({rows},0,6)).length,5);
+});
+
+test('undated drafts do not hide month boundaries or add calendar entries', async () => {
+  const rows = dates.slice();
+  rows[2] = ['draft','2027-02-01','2027-01-31'];
+  rows[3] = ['2027-01-31','draft','2027-01-01'];
+  rows[4] = ['2027-01-01','2026-12-31','draft'];
+  const items = await scan({rows,covered:['2027-01']},2,4);
+  assert.equal(items.length,4);
+  const ascending = rows.map(page=>page.slice().reverse()).reverse();
+  assert.equal((await scan({rows:ascending,order:'ascending',covered:['2027-01']},2,4)).length,4);
+});
+
+test('a page of only drafts cannot establish a date boundary', async () => {
+  const rows = dates.slice();
+  rows[3] = ['draft','draft','draft'];
+  assert.equal((await scan({rows},0,6)).length,3);
 });
 
 test('a later date out of order reopens the side previously considered complete', async () => {

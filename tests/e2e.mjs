@@ -14,7 +14,7 @@ function renderStudio() {
   const list = document.querySelector('ytcp-video-list');
   const pages = [
     [['May 1', 'Future']],
-    [['Apr 5', 'Next month'], ['Mar 20', 'Dawn']],
+    [['Apr 5', 'Next month'], ['Mar 20', 'Dawn'], [null, 'Unfinished']],
     [['Mar 20', 'Dusk', '19:30'], ['Mar 20', 'Lunch', '12:15'], ['Mar 16', 'Published']],
     [['Mar 13', 'No image'], ['Mar 12', 'Broken image'], ['Feb 27', 'Last month']],
     [['Jan 1', 'Archive']],
@@ -24,15 +24,21 @@ function renderStudio() {
     window.visits.push(index);
     const videos = location.pathname.endsWith('/upload');
     const rows = videos ? [['Mar 9', 'Long video', '14:05']] : pages[index];
-    const start = index * 3 + 1;
+    const start = index * 4 + 1;
     list.innerHTML = '<div class="tablecell-date" aria-sort="descending">Date</div>';
     rows.forEach(([date, title, time = '08:15'], i) => {
-      const n = start + i;
+      const row = document.createElement('ytcp-video-row');
+      if (date === null) {
+        row.innerHTML = '<a id="video-title">' + title + '</a>' +
+          '<div class="tablecell-visibility"><span>Draft</span></div><div class="tablecell-date"></div>';
+        list.append(row);
+        return;
+      }
+      const n = index * 3 + i + 1;
       const id = 'Fixture' + String(n).padStart(4, '0');
       const path = n % 2 ? 'vi/' + id + '/hqdefault.jpg' : 'vi_webp/' + id + '/mqdefault.webp';
       const image = n === 10 ? '' : '<img data-src="https://i.ytimg.com/' + path + '?token=sample">';
       const state = title === 'Published' ? 'Published' : 'Scheduled';
-      const row = document.createElement('ytcp-video-row');
       row.innerHTML = image + '<a id="video-title" href="/video/' + id + '/edit">' + title + '</a>' +
         '<div class="tablecell-visibility">' + state + '</div>' +
         '<div class="tablecell-date"><div>' + date + ', 2099</div>' + state + '</div>';
@@ -46,10 +52,10 @@ function renderStudio() {
       } else if (state === 'Scheduled') cell.title = 'Scheduled for ' + date + ', 2099, ' + time;
       list.append(row);
     });
-    // Studio sometimes shows a short page (4–5) and resumes at 7, not 6.
+    // Studio sometimes shows a short page (5–7) and resumes at 9, not 8.
     const footer = document.createElement('ytcp-table-footer');
-    footer.innerHTML = 'Rows per page: <span id="page-size">3</span> ' +
-      start + '–' + (start + rows.length - 1) + ' of ' + (videos ? '1' : 'about 13');
+    footer.innerHTML = 'Rows per page: <span id="page-size">4</span> ' +
+      start + '–' + (start + rows.length - 1) + ' of ' + (videos ? '1' : 'about 17');
     for (const step of [-1, 1]) {
       const button = document.createElement('button');
       button.id = step < 0 ? 'navigate-before' : 'navigate-after';
@@ -123,6 +129,8 @@ test('installed ZIP works against offline Studio pages', { timeout: 60_000 }, as
   assert.deepEqual(await visits(), [2, 1, 2, 3, 2], 'stop across both month boundaries and restore the starting page');
   assert.equal(await day.locator('.ta-count').textContent(), '3');
   assert.equal(await $('[data-date="2099-03-16"] .ta-count').count(), 0, 'ignore published rows');
+  assert.deepEqual(await $('.ta-count').allTextContents(), ['1', '1', '3'],
+    'an undated draft on a short page must not count as a scheduled upload');
   await day.click();
   await $('.ta-time-status').waitFor({ state: 'detached' });
   assert.deepEqual(await $('.ta-details .ta-time').allTextContents(), ['06:05', '12:15', '19:30']);
