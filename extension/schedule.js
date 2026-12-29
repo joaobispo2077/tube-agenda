@@ -51,7 +51,7 @@
     for (const [, y, m, d] of text.matchAll(/\b(\d{4})[-/](\d{1,2})[-/](\d{1,2})\b/g)) {
       dates.push(dayKey(+y, +m, +d));
     }
-    for (const [, a, sep, b, y] of text.matchAll(/\b(\d{1,2})([/.\-])(\d{1,2})\2(\d{4})\b/g)) {
+    for (const [, a, , b, y] of text.matchAll(/\b(\d{1,2})([/.-])(\d{1,2})\2(\d{4})\b/g)) {
       dates.push(numericDay(+a, +b, +y, locale));
     }
     // Studio may append a status or wrap the date in a schedule tooltip.
@@ -91,6 +91,12 @@
       clear() {
         pages.clear();
         byId.clear();
+      },
+      clearMonths(months) {
+        // A moved upload can disappear from the pages that now cover this month.
+        for (const [id, entry] of byId) {
+          if (months.has(entry.item.date.slice(0,7))) byId.delete(id);
+        }
       },
       put(pageKey, records) {
         pages.add(pageKey);

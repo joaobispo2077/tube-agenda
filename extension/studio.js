@@ -38,6 +38,33 @@
     return { id: match[1], url: ORIGIN + '/video/' + match[1] + '/edit' };
   }
 
+  // Studio can reuse a row while its previous image is still loaded.
+  // Keep the original signed URL only when it belongs to this video.
+  function thumbnailURL(src, id) {
+    if (!src) return null;
+    let url;
+    try { url = new URL(src, ORIGIN); } catch { return null; }
+    if (url.protocol !== 'https:' || url.username || url.password || url.port ||
+        !/^i\d*\.ytimg\.com$/.test(url.hostname)) return null;
+    const match = url.pathname.match(/^\/vi(?:_webp)?\/([\w-]{11})\/[^/]+$/);
+    return match && match[1] === id ? url.href : null;
+  }
+
+  function thumbnail(row, id) {
+    for (const image of row.querySelectorAll('img')) {
+      const sources = [image.currentSrc, image.getAttribute('src'), image.dataset.src, image.dataset.thumb];
+      // Lazy images may not have a currentSrc while the Studio list is hidden.
+      for (const candidate of (image.srcset || image.dataset.srcset || '').split(',')) {
+        sources.push(candidate.trim().split(/\s/)[0]);
+      }
+      for (const src of sources) {
+        const url = thumbnailURL(src, id);
+        if (url) return url;
+      }
+    }
+    return null;
+  }
+
   // Separate status and date text even when Studio nests them in adjacent divs.
   function words(element) {
     if (!element) return '';
@@ -63,13 +90,14 @@
     const dateText = words(date);
     const status = [words(visibility), dateText, visibility?.getAttribute('aria-label')].join(' ');
     const link = editor(anchor?.getAttribute('href'));
+    const day = TubeSchedule.parseDate(dateText, locale);
     if (!scheduled.test(status)) {
-      return other.test(status) && link ? {id: link.id, removed: true} : null;
+      // Published and private rows also tell us when we've left the month.
+      return other.test(status) && link ? {id: link.id, removed: true, date: day?.date} : null;
     }
     if (!link) return null;
     const title = words(anchor) || anchor.getAttribute('title') || anchor.getAttribute('aria-label');
     if (!title) return null;
-    const day = TubeSchedule.parseDate(dateText, locale);
     const hints = [...labels(date), ...labels(visibility), words(visibility),
       ...[...row.querySelectorAll(visibleTips)].map(words).filter(value=>scheduled.test(value))];
     const stamps = hints.map(text => TubeSchedule.parseDate(text, locale)).filter(Boolean);
@@ -77,7 +105,7 @@
     if (!dateValue) return null;
     const timed = stamps.find(stamp => stamp.date === dateValue.date && stamp.time);
     const format = row.getAttribute('data-video-type')?.toLowerCase();
-    return { ...link, title, date: dateValue.date, time: timed?.time || dateValue.time,
+    return { ...link, title, thumbnail: thumbnail(row, link.id), date: dateValue.date, time: timed?.time || dateValue.time,
       uncertain: !!format && !(tab === 'short' ? ['short','shorts'] : ['video','upload']).includes(format) };
   }
 
@@ -240,10 +268,12 @@
     const start = range ? +range[1] : null;
     const end = range ? +range[2] : null;
     const total = range ? +range[4] : null;
+    const pageSize = Number(words(footer?.querySelector('#page-size'))) || null;
+    const order = list.querySelector('.tablecell-date[aria-sort],[data-column="date"][aria-sort]')?.getAttribute('aria-sort');
     for (const item of items) item.start = start;
-    return {page, start, end, total, approximate:!!range?.[3], ids, items, skipped,
+    return {page, start, end, total, pageSize, order, approximate:!!range?.[3], ids, items, skipped,
       mismatch: !!mismatch, complete: !!exact && !skipped && !current.filtered};
   }
 
-  globalThis.TubeStudio = { context, findList, read, editor, navigation, publishingTime, watchTimes };
+  globalThis.TubeStudio = { context, findList, read, editor, thumbnailURL, navigation, publishingTime, watchTimes };
 })();
