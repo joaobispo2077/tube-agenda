@@ -101,3 +101,40 @@ test('a fresh month replaces old entries even when the page ranges changed', () 
   assert.deepEqual(model.days().get(day).items.map(item => item.id), ['new']);
   assert.equal(model.days().get('2027-02-01').items[0].id, 'later');
 });
+
+test('draft snapshots preserve identical titles without IDs and replace revisited pages', () => {
+  const model = create();
+  const row = { draft: true, removed: true, title: 'Part one' };
+  const page = [row, { ...row }, { ...row, title: ' ' }, { ...row, draft: false }];
+  model.put('1:4', page);
+  model.put('1:4', page);
+  assert.deepEqual(model.drafts(), [{ title: 'Part one' }, { title: 'Part one' }]);
+  assert.equal(model.days().size, 0);
+  model.put('5:5', [{ ...row, title: 'Part two' }]);
+  model.put('1:4', []);
+  model.clearMonths(new Set(['2027-01']));
+  assert.deepEqual(model.drafts(), [{ title: 'Part two' }]);
+  model.clearDrafts();
+  assert.deepEqual(model.drafts(), []);
+  model.put('1:4', page);
+  model.clear();
+  assert.deepEqual(model.drafts(), []);
+});
+
+test('one ID moves between scheduled, draft and other statuses across pages', () => {
+  const model = create();
+  const link = { id: 'abc-DEF_123', url: 'https://studio.youtube.com/video/abc-DEF_123/edit' };
+  const draft = { ...link, title: 'First cut', draft: true, removed: true };
+  model.put(1, [upload(link.id, '09:00')]);
+  model.put(2, [draft]);
+  assert.equal(model.days().size, 0);
+  model.put(3, [{ ...draft, title: 'New cut' }]);
+  assert.deepEqual(model.drafts(), [{ ...link, title: 'New cut' }]);
+  model.put(4, [upload(link.id, '11:30')]);
+  assert.deepEqual(model.drafts(), []);
+  assert.equal(model.days().get(day).items[0].time, '11:30');
+  model.put(1, [draft]);
+  model.put(2, [{ id: link.id, removed: true }]);
+  assert.deepEqual(model.drafts(), []);
+  assert.equal(model.days().size, 0);
+});

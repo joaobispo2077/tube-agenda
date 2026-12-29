@@ -73,7 +73,8 @@
   function render() {
     watchRows();
     list.toggleAttribute('data-ta-hidden',active);
-    view.render({open:active,days:active ? model.days() : null,partial:!complete,checkedMonths,
+    view.render({open:active,days:active ? model.days() : null,drafts:active ? model.drafts() : [],
+      partial:!complete,checkedMonths,
       skipped:incomplete.size > 0,stale,error,notice});
   }
   function capture(force = false) {
@@ -118,6 +119,9 @@
         complete = false;
       } else {
         if (result.full || stale) resetData();
+        // Drafts have no month and often no stable ID. Replace the snapshot
+        // with the current scan instead of duplicating rows after page shifts.
+        if (result.pages.size) model.clearDrafts();
         model.clearMonths(result.months);
         for (const key of result.months) checkedMonths.set(key,result.pages.size);
         for (const page of result.pages.values()) {

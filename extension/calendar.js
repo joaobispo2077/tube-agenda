@@ -76,6 +76,8 @@
     meta.append(status,zone);
     const grid = el('div','grid');
     grid.classList.toggle('ta-shorts', current.tab === 'short');
+    const drafts = el('details','drafts');
+    const summary = el('summary','draft-summary');
     const details = el('dialog','details');
     details.setAttribute('aria-labelledby','ta-dialog-title');
     details.addEventListener('click',event=>{ if (event.target === details) closeDay(); });
@@ -155,6 +157,39 @@
       month = new Date(target.getFullYear(),target.getMonth(),1);
       draw();
       body.scrollTop = 0;
+    }
+
+    function renderDrafts() {
+      if (!state.open || state.error || !state.drafts?.length) {
+        drafts.remove();
+        drafts.replaceChildren();
+        return;
+      }
+      summary.textContent = 'Drafts (' + state.drafts.length + ')';
+      summary.append(el('span','draft-source','From checked pages'));
+      const rows = el('ul','draft-list');
+      let needsList = false;
+      for (const draft of state.drafts) {
+        const editor = TubeStudio.editor(draft.url);
+        const linked = editor && (!draft.id || draft.id === editor.id);
+        const row = el('li','draft-row');
+        const title = el(linked ? 'a' : 'span','draft-title',draft.title);
+        if (linked) {
+          title.href = editor.url;
+          title.target = '_blank';
+          title.rel = 'noopener noreferrer';
+          title.title = 'Open in YouTube Studio';
+          title.append(icon('link'));
+          title.addEventListener('click',actions.edit);
+        } else needsList = true;
+        row.append(title);
+        if (draft.pageNumber) row.append(el('span','draft-page','Page ' + draft.pageNumber));
+        rows.append(row);
+      }
+      // Reuse the disclosure so refreshing keeps the creator's expanded state.
+      drafts.replaceChildren(summary,rows);
+      if (needsList) drafts.append(el('p','draft-help','To edit a draft without a link, switch to List and choose Edit draft.'));
+      if (!drafts.parentNode) body.append(drafts);
     }
 
     function cancelTimes() {
@@ -298,6 +333,7 @@
       root.classList.toggle('ta-active',state.open);
       list.setAttribute('aria-pressed',String(!state.open));
       open.setAttribute('aria-pressed',String(state.open));
+      renderDrafts();
       if (!state.open) { resize.disconnect(); grid.replaceChildren(); return; }
       resize.observe(grid);
       draw();

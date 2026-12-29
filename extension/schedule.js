@@ -86,12 +86,19 @@
   function create() {
     const pages = new Set();
     const byId = new Map();
+    const draftRows = new Map();
     return {
       get pages() { return pages.size; },
       clear() {
         pages.clear();
         byId.clear();
+        draftRows.clear();
       },
+      drafts() {
+        return Array.from(draftRows.values(), row => row.draft)
+          .sort((a,b) => (a.pageNumber || 0) - (b.pageNumber || 0));
+      },
+      clearDrafts() { draftRows.clear(); },
       clearMonths(months) {
         // A moved upload can disappear from the pages that now cover this month.
         for (const [id, entry] of byId) {
@@ -102,15 +109,26 @@
         pages.add(pageKey);
         // Keep only the newest location for each ID. An obsolete copy on a
         // previous page must not reappear after the new page is refreshed.
-        for (const [id, entry] of byId) {
-          if (entry.pageKey === pageKey) byId.delete(id);
+        for (const rows of [byId, draftRows]) {
+          for (const [id, entry] of rows) {
+            if (entry.pageKey === pageKey) rows.delete(id);
+          }
         }
         for (const item of records) {
-          if (!item.id) continue;
+          if (item.id) draftRows.delete(item.id);
           if (item.removed) {
-            byId.delete(item.id);
+            if (item.id) byId.delete(item.id);
+            if (item.draft && item.title?.trim()) {
+              const draft = { title: item.title.trim() };
+              if (item.id) draft.id = item.id;
+              if (item.url) draft.url = item.url;
+              if (item.pageNumber) draft.pageNumber = item.pageNumber;
+              // Studio can show multiple drafts with the same title and no ID.
+              draftRows.set(item.id || Symbol(), { pageKey, draft });
+            }
             continue;
           }
+          if (!item.id) continue;
           const date = /^(\d{4})-(\d{2})-(\d{2})$/.exec(item.date);
           if (!date || !dayKey(+date[1], +date[2], +date[3])) continue;
           const time = /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(item.time) ? item.time : null;
