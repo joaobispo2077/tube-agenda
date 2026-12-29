@@ -1,0 +1,25 @@
+{
+  "name": "tube-agenda",
+  "private": true,
+  "engines": {
+    "node": ">=24.10.0"
+  },
+  "scripts": {
+    "lint": "eslint extension scripts tests eslint.config.mjs --max-warnings 0",
+    "test": "node --test tests/*.test.js",
+    "package": "node scripts/package.mjs",
+    "test:e2e": "node --test tests/e2e.mjs",
+    "check": "npm run lint && npm test && npm run package && npm run test:e2e"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@semantic-release/commit-analyzer": "13.0.1",
+    "@semantic-release/github": "12.0.11",
+    "@semantic-release/release-notes-generator": "14.1.1",
+    "eslint": "10.17.0",
+    "fflate": "0.8.4",
+    "globals": "17.15.1",
+    "playwright": "1.66.1",
+    "semantic-release": "25.0.9"
+  }
+}
