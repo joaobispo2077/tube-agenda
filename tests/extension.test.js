@@ -72,3 +72,18 @@ test('only canonical Studio editor destinations can be opened', () => {
     assert.equal(editor(href),null);
   }
 });
+
+test('thumbnails retain signed Studio URLs and reject stale or unrelated images', () => {
+  const {thumbnailURL} = ctx.TubeStudio;
+  const id = 'abc-DEF_123';
+  const path = '/vi/' + id + '/mqdefault.jpg?example=one%2Btwo&v=2';
+  for (const url of ['https://i9.ytimg.com' + path, 'https://i.ytimg.com/vi_webp/' + id + '/mqdefault.webp']) {
+    assert.equal(thumbnailURL(url,id),url);
+    assert.equal(thumbnailURL(url,'otherVid123'),null);
+  }
+  for (const src of [null,'data:image/png;base64,AA==','https://i.ytimg.com/avatar.jpg',
+    'http://i.ytimg.com' + path,'https://i.ytimg.com.example.com' + path,
+    'https://example.com@i.ytimg.com' + path,'https://i.ytimg.com:8080' + path]) {
+    assert.equal(thumbnailURL(src,id),null);
+  }
+});

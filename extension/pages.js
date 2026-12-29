@@ -28,7 +28,11 @@
       while (performance.now()<deadline) {
         await delay(110);
         const next = read();
-        const adjacent = direction === 'next' ? next.start === before.end+1 : next.end === before.start-1;
+        // Studio can show 91–119 and then 121–150 with a page size of 30.
+        // Verify the starting offset in both directions, even for short pages.
+        const adjacent = before.pageSize && before.pageSize === next.pageSize
+          ? next.start === before.start + (direction === 'next' ? before.pageSize : -before.pageSize)
+          : direction === 'next' ? next.start === before.end+1 : next.end === before.start-1;
         if (!adjacent || !next.start || next.mismatch || next.ids === before.ids ||
             list.querySelector('[aria-busy="true"]')) {
           stable = null;
@@ -54,43 +58,87 @@
       }
     }
 
-    async function scan(progress) {
+    async function scan(progress, month) {
       const pages = new Map();
       let full = false;
+      const months = new Set();
       if (page.error) return {pages,error:page.error};
-      const remember = () => {
+      let order = month && ['ascending','descending'].includes(page.order) ? page.order : null;
+      const remember = (previousDate) => {
         if (page.mismatch) throw Error('Studio is still loading');
+        if (page.skipped || page.order !== order) order = null;
+        if (order) {
+          for (const {date} of page.items) {
+            if (!date || (previousDate && (order === 'ascending' ? date < previousDate : date > previousDate))) {
+              order = null;
+              break;
+            }
+            previousDate = date;
+          }
+        }
         pages.set(page.page,page);
         progress('Checking Studio · ' + pages.size + (pages.size===1 ? ' page' : ' pages'));
       };
+      // Stop only after crossing the boundary. The last day in the month
+      // might have more uploads on the following page.
+      async function walk(direction) {
+        const forward = direction === 'next';
+        while (true) {
+          if (page.complete || (!forward && page.start === 1)) return true;
+          if (!page.start) throw Error('Page range unavailable');
+          if (forward && !TubeStudio.navigation(list).next) {
+            if (list.parentElement.querySelector('#navigate-after') &&
+                (page.approximate || page.end === page.total)) return true;
+            throw Error('Cannot confirm final page');
+          }
+          const edge = forward ? page.items.at(-1).date : page.items[0].date;
+          if (order) {
+            const newer = forward === (order === 'ascending');
+            const edgeMonth = edge.slice(0,7);
+            if (newer ? edgeMonth > month : edgeMonth < month) return false;
+          }
+          if (pages.size >= maxPages) throw Error('Page limit reached');
+          await step(direction);
+          if (!forward && order) {
+            const tail = page.items.at(-1).date;
+            if (order === 'ascending' ? tail > edge : tail < edge) order = null;
+          }
+          remember(forward ? edge : null);
+        }
+      }
       try {
         remember();
-        // Include both sides of a month boundary even if started in the middle.
-        while (page.start > 1 && pages.size < maxPages) {
-          await step('previous');
-          remember();
-        }
-        const fromFirst = page.start === 1;
+        let first = await walk('previous');
         await goTo(origin);
-        while (page.start && pages.size < maxPages && TubeStudio.navigation(list).next) {
-          await step('next');
-          remember();
+        const last = await walk('next');
+        // If a later page invalidates date ordering, revisit the skipped side.
+        if (!order && !first) {
+          await goTo(origin);
+          first = await walk('previous');
         }
-        const nav = TubeStudio.navigation(list);
-        const atEnd = !nav.next && (page.complete ||
-          (page.start && list.parentElement.querySelector('#navigate-after') &&
-           (page.approximate || page.end === page.total)));
-        full = Boolean(fromFirst && atEnd && !context.filtered && [...pages.values()].every(p=>!p.skipped));
+        if (!context.filtered && [...pages.values()].every(p=>!p.skipped)) {
+          full = first && last;
+          if (!full && order) {
+            // The scan also verifies every intervening month. Only months
+            // touching an unvisited page may still have uploads missing.
+            const sorted = [...pages.values()].sort((a,b)=>a.start-b.start);
+            for (const {items} of sorted) {
+              for (const item of items) months.add(item.date.slice(0,7));
+            }
+            if (!first) months.delete(sorted[0].items[0].date.slice(0,7));
+            if (!last) months.delete(sorted.at(-1).items.at(-1).date.slice(0,7));
+            months.add(month); // A verified empty month has no rows.
+          }
+        }
       } catch (err) {
         if (err.name === 'AbortError') throw err;
-        full = false;
       } finally {
         if (!signal.aborted && page.start !== origin) {
           progress('Returning to your Studio page…');
           await goTo(origin);
         }
       }
-      return {pages,full};
+      return {pages,full,months};
     }
 
     async function resolve(items,dialogSignal) {

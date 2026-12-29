@@ -71,7 +71,7 @@ html[dark] #tube-agenda, body[dark] #tube-agenda, #tube-agenda.ta-dark {
 #tube-agenda .ta-controls {background: var(--ta-hover); border-radius: 30px; padding: 3px; gap: 2px;}
 #tube-agenda .ta-controls button {color:var(--ta-sub); height:32px; padding:0 15px; font-size:13px;}
 #tube-agenda .ta-controls button[aria-pressed=true] { color:var(--ta-bg); background:var(--ta-fg); }
-#tube-agenda:not(.ta-active) :is(.ta-body,.ta-refresh,.ta-nav) { display:none; }
+#tube-agenda:not(.ta-active) :is(.ta-body,.ta-refresh,.ta-nav,.ta-modes) { display:none; }
 #tube-agenda .ta-body {padding:0 20px 20px;}
 #tube-agenda .ta-meta {justify-content:space-between; gap: 12px; margin-bottom: 13px; color: var(--ta-sub); font-size: 13px;}
 #tube-agenda .ta-status { gap: 7px; }
@@ -100,10 +100,26 @@ html[dark] #tube-agenda, body[dark] #tube-agenda, #tube-agenda.ta-dark {
   margin-left:auto; font:600 12px/20px Roboto,Arial,sans-serif; padding:0 7px;
   border-radius:12px; background:var(--ta-tint); color:var(--ta-accent);
 }
+#tube-agenda .ta-previews {display:flex; flex-direction:column; gap:4px;}
 #tube-agenda .ta-preview {gap:6px; min-width:0; padding-left:4px; font-size:12px;}
 #tube-agenda .ta-title {overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
 #tube-agenda .ta-time {font-variant-numeric:tabular-nums; color:var(--ta-sub); flex-shrink:0; font-size:12px;}
 #tube-agenda .ta-more {color:var(--ta-accent); margin-left:4px; font-size:12px; font-weight:500;}
+#tube-agenda .ta-images {--ta-ratio:16/9; --ta-width:128px;}
+#tube-agenda .ta-images.ta-shorts {--ta-ratio:9/16; --ta-width:60px;}
+#tube-agenda .ta-images .ta-previews {flex-direction:row; gap:6px;}
+#tube-agenda .ta-images .ta-preview {
+  flex:1 1 0; max-width:var(--ta-width); padding:0;
+  flex-direction:column; align-items:center; gap:4px;
+}
+#tube-agenda .ta-thumbnail, #tube-agenda .ta-images .ta-title {
+  display:block; width:100%; aspect-ratio:var(--ta-ratio); border-radius:6px;
+  object-fit:cover; background:var(--ta-muted);
+}
+#tube-agenda .ta-images .ta-title {
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3;
+  padding:4px; white-space:normal; overflow-wrap:anywhere; line-height:1.25;
+}
 #tube-agenda .ta-error {grid-column:1/-1; text-align:center; padding:50px 10px;}
 #tube-agenda .ta-details {
   padding:0; border:none; border-radius:16px; box-shadow:0 16px 70px #0003;
@@ -136,12 +152,15 @@ html[dark] #tube-agenda, body[dark] #tube-agenda, #tube-agenda.ta-dark {
   #tube-agenda .ta-day {padding-inline:4px;}
   #tube-agenda .ta-preview {flex-direction:column; align-items: flex-start; gap:0;}
   #tube-agenda .ta-title {max-width:100%;}
+  #tube-agenda .ta-controls button {padding-inline:10px;}
 }
 @container (max-width:510px) {
   #tube-agenda .ta-hint {display:none;}
   #tube-agenda .ta-nav {width:100%;}
   #tube-agenda .ta-heading {margin-right:auto;}
-  #tube-agenda .ta-zone, #tube-agenda .ta-preview, #tube-agenda .ta-more {display:none;}
+  #tube-agenda .ta-zone, #tube-agenda .ta-grid:not(.ta-images) :is(.ta-previews,.ta-more) {display:none;}
+  #tube-agenda .ta-images .ta-more {font-size:11px; margin:0; text-align:center;}
+  #tube-agenda .ta-images .ta-time {font-size:10px;}
   #tube-agenda .ta-date-head {flex-direction:column;}
   #tube-agenda .ta-count {margin:auto;}
   #tube-agenda .ta-day {min-height:68px;}

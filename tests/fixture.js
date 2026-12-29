@@ -9,15 +9,24 @@
   const $ = selector => document.querySelector(selector);
   const list = $("ytcp-video-list");
   const listeners = new Set();
-  let enabled = true;
+  const prefs = { enabled: true, thumbnails: false };
   globalThis.TubeFixtureURL = "https://studio.youtube.com/channel/UCexample/videos/short?filter=%5B%5D";
   globalThis.chrome ??= {};
   chrome.storage = {
     local: {
-      get(_key, callback) {
-        const value = { enabled };
+      get(defaults, callback) {
+        const value = { ...defaults, ...prefs };
         if (callback) callback(value);
         else return Promise.resolve(value);
+      },
+      async set(values) {
+        const changes = {};
+        for (const [key, newValue] of Object.entries(values)) {
+          if (prefs[key] === newValue) continue;
+          changes[key] = { oldValue: prefs[key], newValue };
+          prefs[key] = newValue;
+        }
+        if (Object.keys(changes).length) for (const fn of listeners) fn(changes, "local");
       },
     },
     onChanged: {
@@ -27,10 +36,38 @@
   };
 
   function setEnabled(next) {
-    const oldValue = enabled;
-    enabled = next;
-    for (const fn of listeners) fn({ enabled: { oldValue, newValue: next } }, "local");
+    chrome.storage.local.set({ enabled: next });
   }
+
+  // Keep the fixture offline even if the renderer changes how it sets image URLs.
+  const policy = document.createElement("meta");
+  policy.httpEquiv = "Content-Security-Policy";
+  policy.content = "img-src 'self' data:";
+  document.head.append(policy);
+  const src = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src");
+  Object.defineProperty(HTMLImageElement.prototype, "src", {
+    ...src,
+    set(url) {
+      const match = String(url).match(/^https:\/\/i\.ytimg\.com\/vi(?:_webp)?\/Fixture(\d{4})\//);
+      if (!match) {
+        src.set.call(this, url);
+        return;
+      }
+      const id = Number(match[1]);
+      this.dataset.fixture = String(id);
+      if (test && id === 9) {
+        src.set.call(this, "data:image/png;base64,AA==");
+        return;
+      }
+      const hue = id * 67 % 360;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100">
+        <rect width="160" height="100" fill="hsl(${hue},70%,65%)"/>
+        <circle cx="${66 + id % 3 * 14}" cy="35" r="19" fill="#fff1ab"/>
+        <path d="M0 90 60 35 107 85 150 45 160 58V100H0Z" fill="hsl(${hue},58%,32%)"/>
+        <path d="M0 88Q90 105 160 61V100H0Z" fill="#182438"/></svg>`;
+      src.set.call(this, "data:image/svg+xml," + encodeURIComponent(svg));
+    },
+  });
 
   // The fourth day has two known times, one missing time and a published item.
   const first = [
@@ -72,6 +109,14 @@
       const link = row.querySelector("a");
       link.textContent = title;
       link.href = "https://studio.youtube.com/video/" + id + "/edit";
+      if (!test || start + i !== 2) {
+        const image = new Image();
+        const key = test && start + i === 3 ? "Fixture9999" : id;
+        const path = (start + i) % 2 ? "vi/" + key + "/hqdefault.jpg" : "vi_webp/" + key + "/mqdefault.webp";
+        image.dataset.src = "https://i.ytimg.com/" + path + "?fixture=1";
+        image.hidden = true;
+        link.before(image);
+      }
       const visibility = row.querySelector(".tablecell-visibility");
       visibility.textContent = state === "Published" ? "Public" : state;
       if (time) visibility.title = "Scheduled for " + date + ", " + time;
@@ -121,7 +166,8 @@
   async function testPagination() {
     const pages = [
       [[1, "8:00 AM", "Intro"], [2, "9:00 AM", "Trailer"], [3, "3:15 PM", "Bonus"], [4, null, "Dusk"]],
-      [[4, null, "Lunch"], [4, null, "Dawn"], [4, "4:30 PM", "Afternoon"], [5, "11:00 AM", "Interview"]],
+      // Studio can omit a row but still advance by the full page size (5–7 → 9–10).
+      [[4, null, "Lunch"], [4, null, "Dawn"], [4, "4:30 PM", "Afternoon"]],
       [[6, "1:00 PM", "Review"], [7, "3:00 PM", "Recap"]],
     ];
     const times = {4: "8:15 PM", 5: "12:45 PM", 6: "6:30 AM"};
@@ -135,6 +181,10 @@
       showPage(start, pages[index]);
       const footer = list.querySelector("ytcp-table-footer");
       footer.textContent = footer.textContent.replace("of 10", "of about 10");
+      const pageSize = document.createElement("span");
+      pageSize.id = "page-size";
+      pageSize.textContent = "4";
+      footer.prepend(pageSize);
       for (const step of [-1, 1]) {
         const button = document.createElement("button");
         button.id = step < 0 ? "navigate-before" : "navigate-after";
@@ -197,7 +247,7 @@
     $(".ta-prev").click();
     await until(() => day()?.querySelector(".ta-count")?.textContent === "4", "Cross-page count");
     const total = [...document.querySelectorAll(".ta-count")].reduce((n, cell) => n + Number(cell.textContent), 0);
-    check(total === 10, "Duplicate or missing upload across pages");
+    check(total === 9, "Duplicate or missing upload across pages");
     day().click();
     await until(() => $(".ta-details")?.open && !$(".ta-time-status") &&
       document.querySelectorAll(".ta-details a").length === 4, "Lookup of missing publishing times");
@@ -208,6 +258,70 @@
     check(results.join() === expected.join(), "Stale or misordered publishing times · " + results.join());
     await until(() => page === 1 && !busy && !$('[role="tooltip"]'), "Tooltip or navigation cleanup");
     $(".ta-close").click();
+    await testThumbnails();
+  }
+
+  async function testThumbnails() {
+    const root = $("#tube-agenda");
+    const selected = value => $(".ta-thumbnails")?.getAttribute("aria-pressed") === String(value)
+      && $(".ta-titles")?.getAttribute("aria-pressed") === String(!value) && prefs.thumbnails === value;
+    const images = () => [...day().querySelectorAll(".ta-preview img.ta-thumbnail")];
+    const cell = d => $('.ta-day[data-date$="-0' + d + '"]');
+    check(selected(false) && !$(".ta-thumbnail"), "Default preview should show titles");
+    root.style.width = "1480px";
+    $(".ta-thumbnails").click();
+    await until(() => selected(true) && images().length === 3, "Wide thumbnail layout");
+    expectCount(4);
+    check(images().map(img => img.dataset.fixture).join() === "6,5,7", "Wrong images or order");
+    check([...day().querySelectorAll(".ta-preview .ta-time")].map(t => t.textContent).join() ===
+      "06:30,12:45,16:30" && day().querySelector(".ta-more")?.textContent.includes("1"), "Thumbnail times or overflow");
+    for (const [d, id] of [[1, "1"], [7, "10"]]) {
+      await until(() => cell(d)?.querySelector("img.ta-thumbnail")?.naturalWidth > 0, "Off-page image " + id);
+      check(cell(d).querySelector("img").dataset.fixture === id, "Wrong off-page image " + id);
+    }
+    for (const [d, title] of [[2, "Trailer"], [3, "Bonus"], [6, "Review"]]) {
+      await until(() => cell(d)?.querySelector(".ta-title")?.textContent === title &&
+        !cell(d).querySelector("img.ta-thumbnail"), "Missing, mismatched or broken fallback for " + title);
+    }
+    root.style.width = "650px";
+    await until(() => images().length === 1 && day().querySelector(".ta-more")?.textContent.includes("3"),
+      "Narrow thumbnail layout");
+    check(images()[0].dataset.fixture === "6", "Narrow day should retain earliest upload");
+    root.style.removeProperty("width");
+    for (const tab of ["upload", "short"]) {
+      const previous = $("#tube-agenda");
+      globalThis.TubeFixtureURL = TubeFixtureURL.replace(/videos\/(short|upload)/, "videos/" + tab);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+      await until(() => !previous.isConnected && $(".ta-open"), "Switch to " + tab);
+      $(".ta-open").click();
+      await until(() => selected(true) && day() && images().length > 0, "Thumbnail preference on " + tab);
+      expectCount(3);
+    }
+    $(".ta-titles").click();
+    await until(() => selected(false) && day().querySelectorAll(".ta-preview .ta-title").length === 2 &&
+      !$(".ta-thumbnail"), "Restore titles");
+  }
+
+  async function testMonthRefresh() {
+    await click(".ta-list");
+    showPage(1, [[5, "3:15 PM", "Update"], [4, "1:30 PM", "News"], [0, null, "Trailer", "Published"]]);
+    const header = document.createElement("div");
+    header.className = "tablecell-date";
+    header.setAttribute("aria-sort", "descending");
+    const next = document.createElement("button");
+    next.id = "navigate-after";
+    let moved = false;
+    next.onclick = () => { moved = true; };
+    list.prepend(header);
+    list.querySelector("ytcp-table-footer").append(next);
+    await click(".ta-open");
+    await click(".ta-refresh");
+    check(!moved && $(".ta-status").textContent.includes("Month checked"), "Passed the published month boundary");
+    expectCount(1);
+    await click(".ta-next");
+    check($(".ta-status").textContent.includes("Partial schedule"), "Another month was falsely marked complete");
+    await click(".ta-prev");
+    check(!moved && $(".ta-status").textContent.includes("Month checked"), "Lost checked month on return");
   }
 
   async function run() {
@@ -286,8 +400,9 @@
     await click(".ta-open");
     expectCount(1);
     await testPagination();
+    await testMonthRefresh();
     document.title = "PASS · TubeAgenda";
-    $("#result").textContent = "PASS · Counts, details, visited pages, context reset, toolbar toggle, pagination and times";
+    $("#result").textContent = "PASS · Counts, details, visited pages, context reset, toolbar toggle, pagination, times and thumbnails";
   }
   window.addEventListener("load", () => run().catch(error => {
     document.title = "FAIL · " + error.message;

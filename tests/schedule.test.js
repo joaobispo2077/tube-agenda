@@ -92,3 +92,12 @@ test('uncertain uploads warn without entering previews, including unknown-only d
   assert.equal(model.days().get(day).items.length, 2);
   assert.equal(model.days().get(day).unknown, 1);
 });
+
+test('a fresh month replaces old entries even when the page ranges changed', () => {
+  const model = create();
+  model.put('1:2', [upload('old', null), upload('later', null, { date: '2027-02-01' })]);
+  model.clearMonths(new Set(['2027-01']));
+  model.put('3:4', [upload('new', '08:00')]);
+  assert.deepEqual(model.days().get(day).items.map(item => item.id), ['new']);
+  assert.equal(model.days().get('2027-02-01').items[0].id, 'later');
+});

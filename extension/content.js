@@ -5,7 +5,11 @@
   let stopTimes;
   let operation, notice = '';
   const incomplete = new Set();
+  const checkedMonths = new Map();
   let view, list, context, enabled = false, active = false, opened = false;
+  let thumbnails = false;
+  // A different image signature doesn't mean the upload schedule changed.
+  const snapshot = page => JSON.stringify(page,(key,value)=>key === 'thumbnail' ? undefined : value);
   let stale = false, error = '', complete = false, timer, lastSnapshot, lastPage, lastIDs;
   function syncTheme() {
     for (let node = list.parentElement; node; node = node.parentElement) {
@@ -31,13 +35,14 @@
     rowsChanged.disconnect();
     if (opened && !active) {
       rowsChanged.observe(list,{childList:true,characterData:true,subtree:true,
-        attributes:true,attributeFilter:['href','title','aria-label','datetime']});
+        attributes:true,attributeFilter:['href','title','aria-label','datetime','src','data-src','srcset','data-srcset','data-thumb']});
     }
   }
   function resetData() {
     model.clear();
     times.clear();
     incomplete.clear();
+    checkedMonths.clear();
     lastSnapshot = undefined;
     lastPage = lastIDs = null;
     stale = complete = false;
@@ -68,15 +73,20 @@
   function render() {
     watchRows();
     list.toggleAttribute('data-ta-hidden',active);
-    view.render({open:active,days:active ? model.days() : null,partial:!complete,
+    view.render({open:active,days:active ? model.days() : null,partial:!complete,checkedMonths,
       skipped:incomplete.size > 0,stale,error,notice});
   }
   function capture(force = false) {
     if (!opened || !list || !list.isConnected || TubeStudio.context()?.key !== context.key) return;
     const result = TubeStudio.read(list,context,times);
     if (!force && (result.mismatch || (lastIDs && result.ids === lastIDs && lastPage !== result.page))) return;
-    const fingerprint = JSON.stringify(result);
-    if (!force && fingerprint === lastSnapshot) return;
+    const fingerprint = snapshot(result);
+    if (!force && fingerprint === lastSnapshot) {
+      // A lazy thumbnail can arrive after its title. Preserve it before paging away.
+      if (!result.error) model.put(result.page,result.items);
+      return;
+    }
+    if (fingerprint !== lastSnapshot) checkedMonths.clear();
     complete = result.complete === true || (complete && fingerprint === lastSnapshot && !result.error);
     lastSnapshot = fingerprint;
     error = result.error || '';
@@ -94,20 +104,22 @@
     render();
   }
 
-  async function refresh() {
+  async function refresh(month) {
     cancel();
+    checkedMonths.delete(month);
     const job = operation = new AbortController();
     view.progress('Checking Studio pages…');
     try {
       const pager = TubePages.session(list,context,job.signal);
-      const result = await pager.scan(view.progress);
+      const result = await pager.scan(view.progress,month);
       if (job.signal.aborted) return;
       if (result.error) {
         error = result.error;
         complete = false;
       } else {
-        if (result.full) resetData();
-        else if (stale) times.clear();
+        if (result.full || stale) resetData();
+        model.clearMonths(result.months);
+        for (const key of result.months) checkedMonths.set(key,result.pages.size);
         for (const page of result.pages.values()) {
           model.put(page.page,page.items);
           if (page.skipped) incomplete.add(page.page);
@@ -118,7 +130,7 @@
         complete = result.full;
         notice = context.filtered ? 'Studio filters are active.' : '';
         const current = TubeStudio.read(list,context);
-        lastSnapshot = JSON.stringify(current);
+        lastSnapshot = snapshot(current);
         lastIDs = current.ids;
         lastPage = current.page;
       }
@@ -163,6 +175,12 @@
       if (!active && context.key === TubeStudio.context()?.key) times.set(id,stamp);
     });
     view = TubeCalendar.create(context,{
+      thumbnails,
+      changePreviews(value) {
+        thumbnails = value;
+        view.setThumbnails(value);
+        chrome.storage.local.set({thumbnails});
+      },
       toggle(value) {
         if (active === value) return;
         active = value;
@@ -177,6 +195,7 @@
       refresh,resolveTimes,
       edit() {
         stale = true;
+        checkedMonths.clear();
         render();
       }
     });
@@ -226,14 +245,24 @@
       clear();
     }
   }
-  let updated = false;
+  let updated = false, previewsUpdated = false;
   chrome.storage.onChanged.addListener((changes,area)=>{
-    if (area === 'local' && changes.enabled) {
+    if (area !== 'local') return;
+    if (changes.thumbnails) {
+      previewsUpdated = true;
+      thumbnails = changes.thumbnails.newValue === true;
+      view?.setThumbnails(thumbnails);
+    }
+    if (changes.enabled) {
       updated = true;
       power(changes.enabled.newValue !== false);
     }
   });
-  chrome.storage.local.get({enabled:true}).then(({enabled})=>{
+  chrome.storage.local.get({enabled:true,thumbnails:false}).then(({enabled,thumbnails: saved})=>{
+    if (!previewsUpdated) {
+      thumbnails = saved === true;
+      view?.setThumbnails(thumbnails);
+    }
     if (!updated) power(enabled);
   });
 })();

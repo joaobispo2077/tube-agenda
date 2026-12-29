@@ -5,6 +5,8 @@
     calendar: 'M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM7 3v4M17 3v4M3 10h18M8 15h2M14 15h2',
     prev: 'm15 6-6 6 6 6', next: 'm9 6 6 6-6 6',
     refresh: 'M20 10a8 8 0 1 0-.5 6M20 4v6h-6',
+    titles: 'M3 5h18M3 12h18M3 19h12',
+    thumbnails: 'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM3 17l5-5 4 4 5-7 4 5M9 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0',
     close: 'M6 6l12 12M6 18 18 6', link: 'M6 18 18 6M7 6h11v11',
     warn: 'M12 3 2 21h20L12 3ZM12 10v4M12 17v.2'
   };
@@ -53,10 +55,19 @@
     const prev = button('prev','Previous month',()=>move(-1),'prev',false);
     const next = button('next','Next month',()=>move(1),'next',false);
     const today = button('today','Today',()=>move(0));
-    const refresh = button('refresh','Refresh',actions.refresh,'refresh');
+    const monthKey = () => key(month).slice(0,7);
+    const refreshMonth = () => actions.refresh(monthKey());
+    const refresh = button('refresh','Refresh',refreshMonth,'refresh');
+    const modes = el('div','controls');
+    modes.classList.add('ta-modes');
+    modes.setAttribute('role','group');
+    modes.setAttribute('aria-label','Calendar previews');
+    const titles = button('titles','Titles',()=>actions.changePreviews(false),'titles');
+    const images = button('thumbnails','Thumbnails',()=>actions.changePreviews(true),'thumbnails');
+    modes.append(titles,images);
     nav.append(heading,prev,next,today);
-    const hint = el('span','hint','Use Refresh in Calendar to check all pages.');
-    strip.append(hint,nav,refresh,controls);
+    const hint = el('span','hint','Use Refresh in Calendar to check the displayed month.');
+    strip.append(hint,nav,modes,refresh,controls);
     const body = el('div','body');
     const meta = el('div','meta');
     const status = el('div','status');
@@ -64,6 +75,7 @@
     const zone = el('span','zone','Studio dates · Browser zone: ' + Intl.DateTimeFormat().resolvedOptions().timeZone.replaceAll('_',' '));
     meta.append(status,zone);
     const grid = el('div','grid');
+    grid.classList.toggle('ta-shorts', current.tab === 'short');
     const details = el('dialog','details');
     details.setAttribute('aria-labelledby','ta-dialog-title');
     details.addEventListener('click',event=>{ if (event.target === details) closeDay(); });
@@ -81,6 +93,62 @@
     let month = new Date(now.getFullYear(),now.getMonth(),1);
     let initial = true;
     let state, selectedDay, timeRequest;
+    let thumbnails, previewLimit;
+    const resize = new ResizeObserver(() => {
+      if (state?.open && thumbnails && capacity() !== previewLimit) drawPreviews();
+    });
+    setThumbnails(!!actions.thumbnails);
+
+    function setThumbnails(value) {
+      if (thumbnails === value) return;
+      thumbnails = value;
+      titles.setAttribute('aria-pressed',String(!value));
+      images.setAttribute('aria-pressed',String(value));
+      grid.classList.toggle('ta-images',value);
+      if (state?.open) drawPreviews();
+    }
+
+    function capacity() {
+      if (!thumbnails) return 2;
+      const width = grid.querySelector('.ta-date-head')?.clientWidth || 0;
+      const minWidth = current.tab === 'short' ? 46 : 76;
+      return Math.min(3,Math.max(1,Math.floor((width + 6) / (minWidth + 6))));
+    }
+
+    function preview(item) {
+      const node = el('span','preview');
+      node.title = (item.time || 'Time unavailable') + ' · ' + item.title;
+      const title = () => el('span','title',item.title);
+      if (thumbnails && item.thumbnail) {
+        const img = el('img','thumbnail');
+        img.alt = item.title;
+        img.loading = 'lazy';
+        img.decoding = 'async';
+        img.referrerPolicy = 'no-referrer';
+        img.addEventListener('error',()=>img.replaceWith(title()),{once:true});
+        img.src = item.thumbnail;
+        node.append(img);
+      } else node.append(title());
+      if (item.time) {
+        const time = el('span','time',item.time);
+        if (thumbnails) node.append(time);
+        else node.prepend(time);
+      }
+      return node;
+    }
+
+    // Update only the previews, keeping the focused date and month in place.
+    function drawPreviews() {
+      previewLimit = capacity();
+      for (const cell of grid.querySelectorAll('button.ta-day')) {
+        const {items} = state.days.get(cell.dataset.date);
+        if (!items.length) continue;
+        const previews = el('span','previews');
+        previews.append(...items.slice(0,previewLimit).map(preview));
+        cell.replaceChildren(cell.firstElementChild,previews);
+        if (items.length > previewLimit) cell.append(el('span','more','+'+(items.length-previewLimit)+' more'));
+      }
+    }
 
     function move(offset) {
       const target = offset ? new Date(month.getFullYear(),month.getMonth()+offset,1) : new Date();
@@ -108,7 +176,7 @@
       title.id = 'ta-dialog-title';
       header.append(title,button('close','Close',closeDay,'close',false));
       box.append(header,el('div','sub',current.label + ' · ' + day.items.length + ' scheduled'));
-      if (state.partial || state.stale || state.notice) box.append(el('p','notice',status.textContent));
+      if (status.classList.contains('ta-caution')) box.append(el('p','notice',status.textContent));
       if (day.unknown) box.append(el('p','notice','Some upload formats could not be confirmed. The count may be incomplete.'));
       const loading = day.items.some(item=>!item.time) && !!actions.resolveTimes;
       const message = el('p','time-status','Checking publishing times…');
@@ -165,13 +233,14 @@
       if (initial && state.days.size) {
         const first = [...state.days.keys()].sort().find(day => day >= key(now));
         if (first) month = new Date(Number(first.slice(0,4)),Number(first.slice(5,7))-1,1);
-        initial = false;
       }
+      initial = false;
       heading.textContent = pretty(month,{month:'long',year:'numeric'});
+      updateStatus();
       grid.replaceChildren();
       if (state.error) {
         const message = el('div','error',state.error);
-        const retry = button('retry','Retry',actions.refresh,'refresh');
+        const retry = button('retry','Retry',refreshMonth,'refresh');
         retry.disabled = refresh.disabled;
         message.append(retry);
         grid.append(message);
@@ -205,21 +274,14 @@
         }
         if (n) row.append(el('span','count',n));
         cell.append(row);
-        for (const item of day?.items.slice(0,2) || []) {
-          const preview = el('span','preview');
-          preview.title = (item.time || 'Time unavailable') + ' · ' + item.title;
-          if (item.time) preview.append(el('span','time',item.time));
-          preview.append(el('span','title',item.title));
-          cell.append(preview);
-        }
-        if (n>2) cell.append(el('span','more','+'+(n-2)+' more'));
         grid.append(cell);
       }
+      drawPreviews();
     }
 
     function progress(text) {
       if (!refresh.disabled) {
-        refresh.disabled = true;
+        for (const control of [refresh,prev,next,today]) control.disabled = true;
         refresh.setAttribute('aria-busy','true');
         for (const control of grid.querySelectorAll('button')) control.disabled = true;
       }
@@ -231,29 +293,36 @@
     function render(view) {
       state = view;
       closeDay();
-      refresh.disabled = false;
+      for (const control of [refresh,prev,next,today]) control.disabled = false;
       refresh.removeAttribute('aria-busy');
       root.classList.toggle('ta-active',state.open);
       list.setAttribute('aria-pressed',String(!state.open));
       open.setAttribute('aria-pressed',String(state.open));
-      if (!state.open) { grid.replaceChildren(); return; }
+      if (!state.open) { resize.disconnect(); grid.replaceChildren(); return; }
+      resize.observe(grid);
+      draw();
+    }
+
+    function updateStatus() {
+      const checked = state.checkedMonths.get(monthKey());
+      const partial = state.partial && !checked;
       const notes = [];
       if (state.stale === 'reload') notes.push('List unchanged. Reload Studio to check for edits.');
       else if (state.stale) notes.push('Schedule may have changed. Refresh after editing.');
       if (state.error) notes.push('Schedule unavailable');
-      else if (state.partial) notes.push('Partial schedule · Visited pages only. Use Refresh to check all pages.');
+      else if (partial) notes.push('Partial schedule · Use Refresh to check this month.');
+      else if (checked) notes.push(current.label + ' · Month checked · ' + checked + (checked === 1 ? ' page' : ' pages'));
       else notes.push(current.label + ' · All scheduled uploads');
-      if (!state.error && !state.days.size) notes.push('No scheduled uploads found here');
+      if (!state.error && ![...state.days.keys()].some(date=>date.startsWith(monthKey()))) notes.push('No scheduled uploads found here');
       if (state.notice) notes.push(state.notice);
-      status.title = state.partial ? 'Use Refresh to check all pages.' : '';
+      status.title = partial ? 'Use Refresh to check this month.' : '';
       if (state.skipped) notes.push('Some rows could not be read');
       status.textContent = notes.join(' · ');
-      const caution = !!(state.stale || state.partial || state.error || state.notice);
+      const caution = !!(state.stale || partial || state.error || state.notice || state.skipped);
       status.classList.toggle('ta-caution',caution);
       if (caution) status.prepend(icon('warn'));
-      draw();
     }
-    return {root,render,progress};
+    return {root,render,progress,setThumbnails};
   }
   globalThis.TubeCalendar = {create};
 })();

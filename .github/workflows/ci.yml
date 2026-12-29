@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main, release, 'feature/**']
+  pull_request:
+    branches: [main, release]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/release' }}
+
+jobs:
+  quality:
+    name: ${{ startsWith(github.ref, 'refs/heads/feature/') && 'Feature checks' || 'Quality gate' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Lint workflows
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz -o actionlint.tar.gz
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  actionlint.tar.gz" | sha256sum -c -
+          tar -xzf actionlint.tar.gz actionlint
+          cd "$GITHUB_WORKSPACE"
+          "$RUNNER_TEMP/actionlint" -color
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run lint
+      - run: npm test
+      - name: Validate manifest and build extension ZIP
+        run: npm run package
+      - run: npx playwright install --with-deps --no-shell chromium
+      - name: Test the extracted ZIP in Chromium
+        run: npm run test:e2e
+
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/release'
+    needs: quality
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml
