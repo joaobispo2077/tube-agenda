@@ -1,0 +1,1 @@
+All JavaScript and CSS ship in the extension package. TubeAgenda does not download or execute remote code. Thumbnail previews use HTTPS image URLs supplied by Studio from YouTube’s ytimg.com hosts. These resources are images only.

@@ -1,0 +1,1 @@
+TubeAgenda uses chrome.storage.local for two preferences, whether the extension is enabled and whether to preview titles or thumbnails. It shares these choices across Studio tabs on this device. It does not write channel IDs, video details, schedules, or drafts to extension storage.
