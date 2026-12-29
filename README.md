@@ -31,7 +31,7 @@ Three uploads on Thursday and nothing on Friday? Select a day to check titles an
 - **[Preview your lineup](docs/guide.md#see-thumbnails-and-publishing-times)** · Switch between titles and thumbnails. Click a busy day to see all its uploads.
 - **[Find drafts](docs/guide.md#find-drafts)** · Expand **Drafts** below the calendar to see unfinished uploads from the pages checked.
 
-**Privacy** · TubeAgenda uses your existing Studio session. It keeps uploads in memory and saves only your on/off setting and preview choice. Click the toolbar icon to turn it off or back on.
+**[Privacy policy](PRIVACY.md)** · TubeAgenda reads your Studio upload list locally and saves only your on/off setting and preview choice. Thumbnail images come from YouTube. Click the toolbar icon to turn TubeAgenda off or back on.
 
 <details>
 <summary>Development and releases</summary>
