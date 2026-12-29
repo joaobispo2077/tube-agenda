@@ -1,24 +1,51 @@
-# TubeAgenda
+<div align="center">
+  <img src="extension/icons/128.png" width="64" height="64" alt="">
+  <h1>TubeAgenda</h1>
+  <p><strong>A monthly calendar for your scheduled Videos and Shorts, right inside YouTube Studio.</strong></p>
+  <p>
+    <a href="https://github.com/joaobispo2077/tube-agenda/releases/latest"><strong>Download from GitHub Releases</strong></a>
+    &nbsp; · &nbsp; <a href="#install-in-chrome-or-vivaldi">Install</a>
+    &nbsp; · &nbsp; <a href="docs/guide.md">GIF walkthroughs</a>
+  </p>
+</div>
 
-See scheduled Videos and Shorts on a monthly calendar in YouTube Studio. Select a day to see titles and publishing times, then open a title to reschedule it in Studio.
+Three uploads on Thursday and nothing on Friday? Select a day to check titles and publishing times. Open a title to move it in Studio, then **Refresh** to confirm the new date.
 
-## Install in Vivaldi or Chrome
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/calendar.png">
+  <img src="docs/media/demo.gif" alt="TubeAgenda shows a month of video thumbnails, opens Thursday’s three publishing times, then switches between titles and thumbnails.">
+</picture>
 
-1. Open the [latest release](https://github.com/joaobispo2077/tube-agenda/releases/latest) and download **tube-agenda-VERSION.zip** under **Assets**. Extract it to a folder you’ll keep.
-2. Open `vivaldi://extensions` or `chrome://extensions` and turn on **Developer mode**.
-3. Click **Load unpacked** and select the extracted folder containing `manifest.json`. Keep Developer mode on.
-4. Reload [YouTube Studio](https://studio.youtube.com/). Open **Content → Videos** or **Shorts**, then select **Calendar**.
+## Install in Chrome or Vivaldi
 
-Switch between **Titles** (default) and **Thumbnails**. Each day shows up to three thumbnails. Select the day to see all uploads. If an image is unavailable, its title appears instead.
+1. Open the [latest GitHub Release](https://github.com/joaobispo2077/tube-agenda/releases/latest). Under **Assets**, download `tube-agenda-<version>.zip`. Skip the **Source code** archives.
+2. Extract the ZIP to a folder you’ll keep. Check that it contains `manifest.json`.
+3. Open `chrome://extensions` or `vivaldi://extensions` in the address bar. Turn on **Developer mode**, click **Load unpacked**, and select that folder.
+4. Reload [YouTube Studio](https://studio.youtube.com/). Go to **Content**, choose **Videos** or **Shorts**, then click **Calendar**.
 
-Click **Refresh** to check the displayed month. Sort by **Date** for the fastest scan. TubeAgenda stops at the month boundaries and returns to your starting page. Other sort orders can require scanning up to 40 pages. **Partial schedule** means some uploads may be missing.
+[Watch the installation](docs/guide.md#install-from-github-releases) · [Update TubeAgenda](docs/guide.md#update-tubeagenda)
 
-Expand **Drafts** below the calendar to see drafts on the pages checked. Refresh replaces this list without scanning extra pages. Drafts never count toward a day's scheduled uploads.
+## Plan your month
 
-Use the toolbar icon to turn TubeAgenda on or off. It uses your existing Studio session, keeps uploads in memory, and saves only the on/off setting and your last preview choice across Videos and Shorts.
+- **[Check a whole month](docs/guide.md#check-a-whole-month)** · Sort by **Date** in Studio and click **Refresh** in Calendar. A **Partial schedule** warning means some uploads may be missing.
+- **[Preview your lineup](docs/guide.md#see-thumbnails-and-publishing-times)** · Switch between titles and thumbnails. Click a busy day to see all its uploads.
+- **[Find drafts](docs/guide.md#find-drafts)** · Expand **Drafts** below the calendar to see unfinished uploads from the pages checked.
 
-## Development
+**Privacy** · TubeAgenda uses your existing Studio session. It keeps uploads in memory and saves only your on/off setting and preview choice. Click the toolbar icon to turn it off or back on.
 
-With Node.js 24.10 or newer, run `npm ci --ignore-scripts`, `npx playwright install --no-shell chromium`, then `npm run check`. The browser test loads the packaged extension against sample Studio pages without signing in.
+<details>
+<summary>Development and releases</summary>
 
-Pull requests to `main` must pass **Quality gate**. Promote a passing commit from `main` to `release` to publish automatically. Conventional Commits determine the version (`fix:` for a patch, `feat:` for a minor release). The release ZIP includes the calculated version and ships with `SHA256SUMS`.
+Use Node.js 24.10 or newer.
+
+```sh
+npm ci --ignore-scripts
+npx playwright install --no-shell chromium
+npm run check
+```
+
+The browser test loads the packaged extension against mock Studio pages. Pull requests to `main` must pass the [quality gate](https://github.com/joaobispo2077/tube-agenda/actions/workflows/ci.yml).
+
+Promote a passing commit from `main` to `release` to publish. [Conventional Commits](AGENTS.md) determine the version. Semantic-release publishes the versioned extension ZIP and `SHA256SUMS`.
+
+</details>
