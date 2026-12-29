@@ -23,14 +23,16 @@ function renderStudio() {
   function show(index) {
     window.visits.push(index);
     const videos = location.pathname.endsWith('/upload');
-    const rows = videos ? [['Mar 9', 'Long video', '14:05']] : pages[index];
+    const rows = videos ? [['Mar 9', 'Long video', '14:05'], [null, 'Long draft']] : pages[index];
     const start = index * 4 + 1;
     list.innerHTML = '<div class="tablecell-date" aria-sort="descending">Date</div>';
     rows.forEach(([date, title, time = '08:15'], i) => {
       const row = document.createElement('ytcp-video-row');
       if (date === null) {
-        row.innerHTML = '<a id="video-title">' + title + '</a>' +
-          '<div class="tablecell-visibility"><span>Draft</span></div><div class="tablecell-date"></div>';
+        const href = videos ? ' href="/video/Draft000001/edit"' : '';
+        row.innerHTML = '<a id="video-title"' + href + '>' + title + '</a>' +
+          '<div class="tablecell-visibility"><span>' + (videos ? 'Rascunho' : 'Draft') +
+          '</span></div><div class="tablecell-date"></div>';
         list.append(row);
         return;
       }
@@ -55,7 +57,7 @@ function renderStudio() {
     // Studio sometimes shows a short page (5–7) and resumes at 9, not 8.
     const footer = document.createElement('ytcp-table-footer');
     footer.innerHTML = 'Rows per page: <span id="page-size">4</span> ' +
-      start + '–' + (start + rows.length - 1) + ' of ' + (videos ? '1' : 'about 17');
+      start + '–' + (start + rows.length - 1) + ' of ' + (videos ? '2' : 'about 17');
     for (const step of [-1, 1]) {
       const button = document.createElement('button');
       button.id = step < 0 ? 'navigate-before' : 'navigate-after';
@@ -122,6 +124,7 @@ test('installed ZIP works against offline Studio pages', { timeout: 60_000 }, as
   assert.equal(await day.locator('.ta-count').textContent(), '2');
   assert.deepEqual(await day.locator('.ta-title').allTextContents(), ['Lunch', 'Dusk']);
   assert.match(await $('.ta-status').textContent(), /Partial schedule/);
+  assert.equal(await $('.ta-drafts').count(), 0, 'hide the section until a draft is found');
   assert.deepEqual(await visits(), [2]);
   await $('.ta-refresh').click();
   await $('.ta-refresh:not([disabled])').waitFor();
@@ -131,6 +134,17 @@ test('installed ZIP works against offline Studio pages', { timeout: 60_000 }, as
   assert.equal(await $('[data-date="2099-03-16"] .ta-count').count(), 0, 'ignore published rows');
   assert.deepEqual(await $('.ta-count').allTextContents(), ['1', '1', '3'],
     'an undated draft on a short page must not count as a scheduled upload');
+  const drafts = $('.ta-drafts');
+  assert.equal(await drafts.getAttribute('open'), null);
+  await drafts.locator('summary').click();
+  assert.deepEqual(await $('.ta-draft-title').allTextContents(), ['Unfinished']);
+  assert.equal(await $('.ta-draft-page').textContent(), 'Page 2');
+  assert.equal(await drafts.locator('a').count(), 0, 'do not invent draft links');
+  assert.deepEqual(await visits(), [2, 1, 2, 3, 2], 'opening drafts must not navigate');
+  await $('.ta-refresh').click();
+  await $('.ta-refresh:not([disabled])').waitFor();
+  assert.equal(await $('.ta-draft-title').isVisible(), true, 'keep the disclosure open across Refresh');
+  assert.equal(await $('.ta-draft-title').count(), 1);
   await day.click();
   await $('.ta-time-status').waitFor({ state: 'detached' });
   assert.deepEqual(await $('.ta-details .ta-time').allTextContents(), ['06:05', '12:15', '19:30']);
@@ -162,6 +176,11 @@ test('installed ZIP works against offline Studio pages', { timeout: 60_000 }, as
   await $('#tube-agenda[aria-label="TubeAgenda Videos"] .ta-open').click();
   assert.equal(await day.locator('.ta-count').count(), 0);
   await $('[data-date="2099-03-09"] .ta-thumbnail').waitFor();
+  assert.equal(await drafts.getAttribute('open'), null, 'new tab starts collapsed');
+  await drafts.locator('summary').click();
+  assert.deepEqual(await $('.ta-draft-title').allTextContents(), ['Long draft']);
+  assert.equal(await drafts.locator('a').getAttribute('href'), studio + '/video/Draft000001/edit');
+  assert.equal(await $('.ta-count').count(), 1);
   await setEnabled(false);
   await $('#tube-agenda').waitFor({ state: 'detached' });
   await $('ytcp-video-list').waitFor({ state: 'visible' });

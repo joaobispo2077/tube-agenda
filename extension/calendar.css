@@ -40,7 +40,7 @@ html[dark] #tube-agenda, body[dark] #tube-agenda, #tube-agenda.ta-dark {
   appearance: none; font: inherit; color: inherit; cursor: pointer;
   text-decoration: none; margin: 0; background: none; border: 0; padding: 0;
 }
-#tube-agenda :is(button,a):focus-visible { outline: 2px solid var(--ta-focus); outline-offset: -3px; }
+#tube-agenda :is(button,a,summary):focus-visible { outline: 2px solid var(--ta-focus); outline-offset: -3px; }
 #tube-agenda svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
 #tube-agenda :is(.ta-strip,.ta-nav,.ta-controls,.ta-meta,.ta-status,.ta-date-head,.ta-dialog-head,.ta-item,.ta-preview) {
   display: flex; align-items: center;
@@ -121,6 +121,22 @@ html[dark] #tube-agenda, body[dark] #tube-agenda, #tube-agenda.ta-dark {
   padding:4px; white-space:normal; overflow-wrap:anywhere; line-height:1.25;
 }
 #tube-agenda .ta-error {grid-column:1/-1; text-align:center; padding:50px 10px;}
+#tube-agenda .ta-drafts {margin-top:12px; border:1px solid var(--ta-line); border-radius:12px;}
+#tube-agenda .ta-draft-summary {
+  cursor:pointer; padding:12px 15px; border-radius:inherit; font-weight:500;
+}
+#tube-agenda .ta-draft-summary::marker {color:var(--ta-sub);}
+#tube-agenda .ta-draft-summary:hover {background:var(--ta-hover);}
+#tube-agenda :is(.ta-draft-source,.ta-draft-help) {color:var(--ta-sub); font-size:12px; font-weight:400;}
+#tube-agenda .ta-draft-source {margin-inline-start:10px;}
+#tube-agenda .ta-draft-list {list-style:none; margin:0; padding:0 15px;}
+#tube-agenda .ta-draft-row {display:flex; align-items:center; justify-content:space-between; gap:16px; border-top:1px solid var(--ta-line);}
+#tube-agenda .ta-draft-page {white-space:nowrap; color:var(--ta-sub); font-size:12px;}
+#tube-agenda .ta-draft-title {display:block; padding:9px 0; overflow-wrap:anywhere;}
+#tube-agenda a.ta-draft-title {display:flex; align-items:center; gap:8px; color:var(--ta-focus);}
+#tube-agenda a.ta-draft-title:hover {text-decoration:underline;}
+#tube-agenda .ta-draft-title svg {width:15px; height:15px;}
+#tube-agenda .ta-draft-help {margin:0; padding:10px 15px; border-top:1px solid var(--ta-line);}
 #tube-agenda .ta-details {
   padding:0; border:none; border-radius:16px; box-shadow:0 16px 70px #0003;
   width:min(480px,94vw); max-height:78vh; color:var(--ta-fg); background:var(--ta-bg);

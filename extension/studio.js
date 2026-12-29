@@ -91,17 +91,20 @@
     const label = words(visibility);
     const status = [label, dateText, visibility?.getAttribute('aria-label')].join(' ');
     const link = editor(anchor?.getAttribute('href'));
+    const title = () => words(anchor) || anchor.getAttribute('title') || anchor.getAttribute('aria-label');
     const day = TubeSchedule.parseDate(dateText, locale);
     if (!scheduled.test(status)) {
       // Drafts occupy a Studio row even when the title has no editor link.
       // Keep a known ID so a formerly scheduled upload leaves the calendar.
-      if (/^(draft|rascunho)$/i.test(label)) return {id:link?.id, removed:true, draft:true};
+      if (/^(draft|rascunho)$/i.test(label)) {
+        return {...link, removed:true, draft:true, title:title() || 'Untitled draft'};
+      }
       // Published and private rows also tell us when we've left the month.
       return other.test(status) && link ? {id: link.id, removed: true, date: day?.date} : null;
     }
     if (!link) return null;
-    const title = words(anchor) || anchor.getAttribute('title') || anchor.getAttribute('aria-label');
-    if (!title) return null;
+    const name = title();
+    if (!name) return null;
     const hints = [...labels(date), ...labels(visibility), words(visibility),
       ...[...row.querySelectorAll(visibleTips)].map(words).filter(value=>scheduled.test(value))];
     const stamps = hints.map(text => TubeSchedule.parseDate(text, locale)).filter(Boolean);
@@ -109,7 +112,7 @@
     if (!dateValue) return null;
     const timed = stamps.find(stamp => stamp.date === dateValue.date && stamp.time);
     const format = row.getAttribute('data-video-type')?.toLowerCase();
-    return { ...link, title, thumbnail: thumbnail(row, link.id), date: dateValue.date, time: timed?.time || dateValue.time,
+    return { ...link, title:name, thumbnail: thumbnail(row, link.id), date: dateValue.date, time: timed?.time || dateValue.time,
       uncertain: !!format && !(tab === 'short' ? ['short','shorts'] : ['video','upload']).includes(format) };
   }
 
@@ -274,7 +277,10 @@
     const total = range ? +range[4] : null;
     const pageSize = Number(words(footer?.querySelector('#page-size'))) || null;
     const order = list.querySelector('.tablecell-date[aria-sort],[data-column="date"][aria-sort]')?.getAttribute('aria-sort');
-    for (const item of items) item.start = start;
+    for (const item of items) {
+      item.start = start;
+      if (item.draft && start && pageSize) item.pageNumber = Math.ceil(start / pageSize);
+    }
     return {page, start, end, total, pageSize, order, approximate:!!range?.[3], ids, items, skipped,
       mismatch: !!mismatch, complete: !!exact && !skipped && !current.filtered};
   }

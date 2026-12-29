@@ -13,7 +13,9 @@ Switch between **Titles** (default) and **Thumbnails**. Each day shows up to thr
 
 Click **Refresh** to check the displayed month. Sort by **Date** for the fastest scan. TubeAgenda stops at the month boundaries and returns to your starting page. Other sort orders can require scanning up to 40 pages. **Partial schedule** means some uploads may be missing.
 
-Use the toolbar icon to turn TubeAgenda on or off. It uses your existing Studio session, keeps schedules and thumbnail URLs in memory, and saves only the on/off setting and your last preview choice across Videos and Shorts.
+Expand **Drafts** below the calendar to see drafts on the pages checked. Refresh replaces this list without scanning extra pages. Drafts never count toward a day's scheduled uploads.
+
+Use the toolbar icon to turn TubeAgenda on or off. It uses your existing Studio session, keeps uploads in memory, and saves only the on/off setting and your last preview choice across Videos and Shorts.
 
 ## Development
 
