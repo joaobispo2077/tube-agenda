@@ -1,0 +1,1 @@
+Display a monthly calendar of the creator’s scheduled uploads in the active Videos or Shorts tab of YouTube Studio. Creators can review titles, thumbnails, drafts and publishing times and open Studio’s own editor to adjust a schedule.

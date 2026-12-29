@@ -1,0 +1,9 @@
+Use desktop Chrome and an English YouTube Studio test channel with scheduled videos and Shorts, ideally two on one date. No TubeAgenda login is needed.
+
+1. Reload https://studio.youtube.com/ and open Content > Videos. Sort by Date and click Calendar.
+2. Go to the scheduled month. Click Refresh to check list pages. Look for the status or partial schedule warning above the grid.
+3. Switch between Titles and Thumbnails. Select a date to see titles and available times. Open a title in Studio’s editor. Close the tab without saving.
+4. If present, expand Drafts below the grid. The daily counts exclude them.
+5. Select List, switch to Shorts and open Calendar. Only Shorts appear. Click the toolbar icon twice to hide and restore the controls.
+
+No uploads? Check the empty month and view controls. Demo with fictional content at https://github.com/joaobispo2077/tube-agenda/blob/main/docs/guide.md
