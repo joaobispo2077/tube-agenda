@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "TubeAgenda",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "View scheduled Videos and Shorts in a calendar inside YouTube Studio and open an upload to reschedule it.",
   "permissions": ["storage"],
   "icons": {

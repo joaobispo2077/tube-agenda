@@ -64,11 +64,15 @@
       const months = new Set();
       if (page.error) return {pages,error:page.error};
       let order = month && ['ascending','descending'].includes(page.order) ? page.order : null;
+      // Only confirmed drafts may lack a date without invalidating the scan.
+      const dateRows = p => p.items.filter(item => !item.draft);
       const remember = (previousDate) => {
         if (page.mismatch) throw Error('Studio is still loading');
         if (page.skipped || page.order !== order) order = null;
         if (order) {
-          for (const {date} of page.items) {
+          const rows = dateRows(page);
+          if (!rows.length) order = null;
+          for (const {date} of rows) {
             if (!date || (previousDate && (order === 'ascending' ? date < previousDate : date > previousDate))) {
               order = null;
               break;
@@ -91,7 +95,7 @@
                 (page.approximate || page.end === page.total)) return true;
             throw Error('Cannot confirm final page');
           }
-          const edge = forward ? page.items.at(-1).date : page.items[0].date;
+          const edge = order ? dateRows(page).at(forward ? -1 : 0).date : null;
           if (order) {
             const newer = forward === (order === 'ascending');
             const edgeMonth = edge.slice(0,7);
@@ -100,7 +104,7 @@
           if (pages.size >= maxPages) throw Error('Page limit reached');
           await step(direction);
           if (!forward && order) {
-            const tail = page.items.at(-1).date;
+            const tail = dateRows(page).at(-1)?.date;
             if (order === 'ascending' ? tail > edge : tail < edge) order = null;
           }
           remember(forward ? edge : null);
@@ -121,12 +125,10 @@
           if (!full && order) {
             // The scan also verifies every intervening month. Only months
             // touching an unvisited page may still have uploads missing.
-            const sorted = [...pages.values()].sort((a,b)=>a.start-b.start);
-            for (const {items} of sorted) {
-              for (const item of items) months.add(item.date.slice(0,7));
-            }
-            if (!first) months.delete(sorted[0].items[0].date.slice(0,7));
-            if (!last) months.delete(sorted.at(-1).items.at(-1).date.slice(0,7));
+            const sorted = [...pages.values()].sort((a,b)=>a.start-b.start).flatMap(dateRows);
+            for (const item of sorted) months.add(item.date.slice(0,7));
+            if (!first) months.delete(sorted[0].date.slice(0,7));
+            if (!last) months.delete(sorted.at(-1).date.slice(0,7));
             months.add(month); // A verified empty month has no rows.
           }
         }

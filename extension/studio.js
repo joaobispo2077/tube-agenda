@@ -88,10 +88,14 @@
     const visibility = row.querySelector('.tablecell-visibility,.cell-visibility,#visibility-cell,[data-column="visibility"]')
       || cells.find(c => scheduled.test(words(c)) || other.test(words(c)));
     const dateText = words(date);
-    const status = [words(visibility), dateText, visibility?.getAttribute('aria-label')].join(' ');
+    const label = words(visibility);
+    const status = [label, dateText, visibility?.getAttribute('aria-label')].join(' ');
     const link = editor(anchor?.getAttribute('href'));
     const day = TubeSchedule.parseDate(dateText, locale);
     if (!scheduled.test(status)) {
+      // Drafts occupy a Studio row even when the title has no editor link.
+      // Keep a known ID so a formerly scheduled upload leaves the calendar.
+      if (/^(draft|rascunho)$/i.test(label)) return {id:link?.id, removed:true, draft:true};
       // Published and private rows also tell us when we've left the month.
       return other.test(status) && link ? {id: link.id, removed: true, date: day?.date} : null;
     }
